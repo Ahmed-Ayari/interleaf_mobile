@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Interleaf</string>
+    <string name="title_activity_main">Interleaf</string>
+    <string name="package_name">app.interleaf.reader</string>
+    <string name="custom_url_scheme">app.interleaf.reader</string>
+</resources>

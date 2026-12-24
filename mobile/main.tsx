@@ -1,0 +1,1195 @@
+import { BookEditor, Notes, stateOf, Sheet } from './organize'
+import {
+  readNative,
+  storeNative,
+  eraseNative,
+  fingerprint,
+  maxSize,
+  backup,
+  deliver,
+  unpack
+} from './transfer'
+import { ReaderTools, type Navigation } from './reader-tools'
+import literata from '@fontsource/literata/files/literata-latin-400-normal.woff2?url'
+import atkinson from '@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2?url'
+import { useState, useLayoutEffect, useEffect, useRef } from 'react'
+import { App as Android } from '@capacitor/app'
+import { Activity, Discover, useReadingTime } from './features'
+import { Overlayer } from 'foliate-js/overlayer.js'
+import { Compass, Star } from 'lucide-react'
+import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
+import { House, NotebookPen, Moon, Sun } from 'lucide-react'
+import { createRoot } from 'react-dom/client'
+import { openDB } from 'idb'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Leaf,
+  Plus,
+  Search,
+  X,
+  LibraryBig
+} from 'lucide-react'
+import { makeBook } from 'foliate-js/view.js'
+import { inertPage, isPage } from './shared/epubContent'
+import { closeFoliateView } from './shared/foliate'
+import '@fontsource/lora/latin-500.css'
+import '@fontsource/dm-sans/latin-400.css'
+import '@fontsource/dm-sans/latin-600.css'
+import { connectTurns, preferredSpeed, speeds, type Speed } from './turn'
+import './style.css'
+
+export type Place = {
+  color?: string
+  cfi: string
+  fraction: number
+  text: string
+  date: number
+  tags?: string
+}
+export type Book = {
+  onDisk?: boolean
+  manual?: boolean
+  status?: string
+  shelf?: string
+  isbn?: string
+  review?: string
+  id: string
+  title: string
+  author: string
+  cover?: string
+  cfi?: string
+  fraction?: number
+  time: number
+  marked?: boolean
+  rating?: number
+  places?: Place[]
+}
+const samples: Book[] = ['North of June', 'The Last Orchard', 'Low Tide'].map((title, i) => ({
+  id: String(i),
+  title,
+  author: 'Interleaf',
+  time: 0
+}))
+const db = openDB('interleaf', 1, {
+  upgrade(d) {
+    d.createObjectStore('books')
+    d.createObjectStore('files')
+  }
+})
+const native = Capacitor.isNativePlatform()
+const surface = registerPlugin<{
+  update(options: {
+    active: boolean
+    night?: boolean
+    awake?: boolean
+    locked?: boolean
+  }): Promise<void>
+}>('ReaderSurface')
+const storage = registerPlugin<{
+  remove(arg: { id: string }): Promise<void>
+  addListener(event: 'epub', fn: () => void): Promise<{ remove(): Promise<void> }>
+  incoming(): Promise<{ path?: string }>
+  list(): Promise<{ records: Book[] }>
+  put(arg: { record: Book }): Promise<void>
+}>('ReadingStore')
+async function persist(book: Book) {
+  if (!native) {
+    await (await db).put('books', book, book.id)
+    return
+  }
+  const { cover, ...record } = book
+  if (cover) {
+    const d = await db
+    const base: Book | undefined = await d.get('books', book.id)
+    if (base?.cover !== cover) await d.put('books', book, book.id)
+  }
+  await storage.put({ record })
+}
+async function library(): Promise<Book[]> {
+  const base: Book[] = await (await db).getAll('books')
+  if (!native) return base
+  const { records } = await storage.list()
+  const map = new Map(records.map((b) => [b.id, b]))
+  for (const b of base) {
+    const saved = map.get(b.id)
+    if (!saved) await persist(b)
+    map.set(b.id, { ...b, ...saved })
+  }
+  return [...map.values()]
+}
+const viewElement = () =>
+  document.createElement('foliate-view') as HTMLElement &
+    Navigation & {
+      open(file: File): Promise<void>
+      init(options: object): Promise<void>
+      getCFI(index: number, range: Range): string
+      addAnnotation(a: { value: string; color: string }): Promise<unknown>
+      next(): Promise<void>
+      prev(): Promise<void>
+      book: { transformTarget: EventTarget; metadata: Record<string, unknown>; destroy?(): void }
+      renderer: HTMLElement & { render?(): void; setStyles?(css: string): void }
+    }
+function label(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(label).join(', ')
+  if (value && typeof value === 'object')
+    return label('name' in value ? value.name : Object.values(value)[0])
+  return ''
+}
+function Cover({ book: b }: { book: Book }) {
+  if (b.cover)
+    return (
+      <div className="cover">
+        <img src={b.cover} alt="" />
+      </div>
+    )
+  return (
+    <div className={'cover tone' + (Number(b.id) % 3 || 0)}>
+      <strong>{b.title}</strong>
+      <svg viewBox="0 0 120 110" aria-hidden="true">
+        {b.id === '1' ? (
+          <g fill="currentColor">
+            <path d="M50 110Q72 70 45 20Q78 70 65 110" />
+            {[22, 49, 76, 99].map((x, i) => (
+              <g
+                key={x}
+                transform={
+                  'translate(' + x + ' ' + (75 - (i % 2) * 34) + ') rotate(' + (-40 + i * 32) + ')'
+                }
+              >
+                <ellipse rx="13" ry="22" />
+                <ellipse cy="-27" cx="10" rx="12" ry="5" transform="rotate(-15)" />
+              </g>
+            ))}
+          </g>
+        ) : b.id === '2' ? (
+          <>
+            <circle cx="42" cy="47" r="21" fill="#ffe6b3" />
+            {[0, 1, 2, 3, 4].map((i) => (
+              <path
+                key={i}
+                transform={'translate(0 ' + i * 11 + ')'}
+                fill="currentColor"
+                opacity={0.3 + i * 0.15}
+                d="M0 55Q30 40 60 55T120 55V105H0Z"
+              />
+            ))}
+          </>
+        ) : (
+          <>
+            <circle cx="78" cy="36" r="24" fill="#ffdf9b" />
+            <path d="M0 60L30 27 70 61 97 45 120 68V110H0Z" fill="currentColor" opacity=".45" />
+            <path d="M0 80L55 48 89 72 120 54V110H0Z" fill="currentColor" opacity=".7" />
+            <path d="M0 71Q65 101 120 68V110H0Z" fill="currentColor" />
+          </>
+        )}
+      </svg>
+      <small>{b.id.length === 1 ? 'SHORT READ' : 'EPUB'}</small>
+    </div>
+  )
+}
+function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: Book) => void }) {
+  const current = useRef(book)
+  const [position, locate] = useState({ chapter: '', minutes: 0, index: 0 })
+  const [awake, stay] = useState(localStorage.getItem('awake') === 'true')
+  const [locked, lock] = useState(localStorage.getItem('locked') === 'true')
+  const [paper, tint] = useState(localStorage.getItem('paper') || 'Ivory')
+  const [seek, slide] = useState<number>()
+  const [night, toggle] = useState(localStorage.getItem('night') === 'true')
+  // Android resizes the WebView when the keyboard opens. Anchor notes before reflow.
+  const [editing, edit] = useState<Book | null>(null)
+  const [draft, write] = useState('')
+  const [hidden, hide] = useState(native)
+  useLayoutEffect(() => {
+    if (native) void surface.update({ active: true, night, awake, locked }).catch(() => {})
+  }, [night, awake, locked])
+  useLayoutEffect(() => {
+    if (!native) return
+    function immerse() {
+      if (!document.hidden) void SystemBars.hide().catch(() => hide(false))
+    }
+    immerse()
+    document.addEventListener('visibilitychange', immerse)
+    return () => {
+      document.removeEventListener('visibilitychange', immerse)
+      void surface.update({ active: false }).catch(() => {})
+      void SystemBars.show().catch(() => console.warn('Could not restore Android system bars'))
+    }
+  }, [])
+  const [count, refresh] = useState(book.places?.length || 0)
+  const host = useRef<HTMLDivElement>(null),
+    view = useRef<ReturnType<typeof viewElement> | null>(null)
+  const [error, setError] = useState(false),
+    [size, font] = useState(Number(localStorage.getItem('size')) || 19),
+    [progress, setProgress] = useState<number>()
+  useReadingTime(progress !== undefined && !editing && !error)
+  const [selection, pick] = useState<{ text: string; cfi: string; doc: Document }>()
+  const [speed, setSpeed] = useState(preferredSpeed)
+  const styleDialog = useRef<HTMLDialogElement>(null)
+  const [panel, settings] = useState(false)
+  useLayoutEffect(() => {
+    if (panel) styleDialog.current?.showModal()
+  }, [panel])
+  const [family, face] = useState(localStorage.getItem('family') || 'serif')
+  const [spacing, leading] = useState(Number(localStorage.getItem('leading')) || 1.65)
+  const [margin, inset] = useState(Number(localStorage.getItem('margin')) || 6)
+  function style(v: ReturnType<typeof viewElement>, s: number, dark = night) {
+    v.renderer.setAttribute('gap', margin * 2 + '%')
+    v.renderer.setStyles?.(
+      `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
+        s +
+        `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${dark ? '#ede7d7' : '#242f28'}!important;background:${dark ? '#192720' : paper === 'Sepia' ? '#f3e2c1' : paper === 'White' ? '#ffffff' : '#faf7ee'}!important}`
+    )
+  }
+  useEffect(() => {
+    if (view.current?.renderer) style(view.current, size)
+  }, [family, size, spacing, margin, night, paper])
+  useLayoutEffect(() => {
+    let stopped = false
+    let disconnect: (() => void) | undefined
+    const v = viewElement()
+    view.current = v
+    host.current!.append(v)
+    async function start() {
+      const file =
+        book.id.length === 1
+          ? new File([await (await fetch('/samples/' + book.id + '.epub')).blob()], 'sample.epub', {
+              type: 'application/epub+zip'
+            })
+          : book.onDisk
+            ? await readNative(book.id)
+            : await (await db).get('files', book.id)
+      if (stopped) return
+      await v.open(file)
+      if (stopped) {
+        closeFoliateView(v)
+        return
+      }
+      const target = v.book.transformTarget
+      target?.addEventListener('load', (e) => {
+        const d = (e as CustomEvent).detail
+        if (d.isScript) d.allow = false
+      })
+      target?.addEventListener('data', (e) => {
+        const d = (e as CustomEvent).detail
+        d.data = Promise.resolve(d.data)
+          .then((data) =>
+            typeof data === 'string' && isPage(d.type) ? inertPage(data, d.type) : data
+          )
+          .catch(() => '')
+      })
+      v.addEventListener('external-link', (e) => e.preventDefault())
+      v.addEventListener('draw-annotation', (e) => {
+        const { draw, annotation } = (e as CustomEvent).detail
+        draw(Overlayer.highlight, { color: annotation.color })
+      })
+      v.addEventListener('create-overlay', () => {
+        for (const p of current.current.places || [])
+          if (p.color) void v.addAnnotation({ value: p.cfi, color: p.color }).catch(() => {})
+      })
+      v.addEventListener('load', (e) => {
+        const doc: Document = (e as CustomEvent).detail.doc
+        // Keep horizontal drags in the paginator rather than browser history.
+        doc.documentElement.style.overscrollBehaviorX = 'none'
+        doc.documentElement.style.touchAction = 'pan-y pinch-zoom'
+        doc.addEventListener('selectionchange', () => {
+          const sel = doc.getSelection()
+          if (!sel?.rangeCount || !sel.toString().trim()) {
+            pick(undefined)
+            return
+          }
+          const cfi = v.getCFI((e as CustomEvent).detail.index, sel.getRangeAt(0))
+          pick({ cfi, text: sel.toString(), doc })
+        })
+        doc.addEventListener('click', (ev) => {
+          if (
+            ev.defaultPrevented ||
+            !doc.getSelection()?.isCollapsed ||
+            (ev.target as Element)?.closest?.('a')
+          )
+            return
+          hide((old) => !old)
+        })
+      })
+      disconnect = connectTurns(v.renderer, host.current!)
+      v.renderer.setAttribute('max-column-count', '1')
+      style(v, size)
+      v.addEventListener('relocate', (e) => {
+        const { cfi, fraction } = (e as CustomEvent).detail
+        if (stopped || !cfi) return
+        window.dispatchEvent(new Event('interleaf-turn'))
+        const info = (e as CustomEvent).detail
+        locate({
+          chapter: info.tocItem?.label || 'Section ' + ((info.section?.current || 0) + 1),
+          minutes: Math.ceil(info.time?.total || 0),
+          index: info.section?.current || 0
+        })
+        setProgress(fraction)
+        current.current = { ...current.current, cfi, fraction, time: Date.now() }
+        save(current.current)
+      })
+      await v.init({ lastLocation: book.cfi, showTextStart: !book.cfi })
+    }
+    start().catch(() => {
+      if (!stopped) {
+        hide(false)
+        setError(true)
+      }
+    })
+    return () => {
+      stopped = true
+      disconnect?.()
+      if (v.book) closeFoliateView(v)
+      else v.remove()
+    }
+  }, [])
+  return (
+    <article
+      data-paper={paper}
+      data-immersive={native || undefined}
+      className={(night ? 'night ' : '') + (hidden && !editing ? 'quiet' : '')}
+    >
+      {selection && !editing && !panel && (
+        <div className="palette" onPointerDown={(e) => e.preventDefault()}>
+          {['#ffc229', '#39bf91', '#fa7298'].map((color, i) => (
+            <button
+              key={color}
+              aria-label={'Highlight ' + ['yellow', 'green', 'pink'][i]}
+              style={{ background: color }}
+              onClick={() => {
+                const { text, cfi, doc } = selection
+                const b = current.current
+                const mark = { text, cfi, color, date: Date.now(), fraction: b.fraction || 0 }
+                current.current = {
+                  ...b,
+                  places: [mark, ...(b.places || []).filter((p) => !p.color || p.cfi !== cfi)]
+                }
+                save(current.current)
+                refresh(current.current.places!.length)
+                void view.current?.addAnnotation({ value: cfi, color })
+                doc.getSelection()?.removeAllRanges()
+                pick(undefined)
+              }}
+            />
+          ))}
+          <a
+            className="define"
+            target="_blank"
+            rel="noreferrer"
+            href={
+              'https://en.wiktionary.org/wiki/' +
+              encodeURIComponent(selection.text.trim().slice(0, 90))
+            }
+            aria-label="Look up on Wiktionary"
+          >
+            Define
+          </a>
+          <button
+            aria-label="Cancel highlight"
+            onClick={() => {
+              selection.doc.getSelection()?.removeAllRanges()
+              pick(undefined)
+            }}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+      {panel && (
+        <dialog
+          ref={styleDialog}
+          className="sheet type"
+          aria-labelledby="style-heading"
+          onClose={() => settings(false)}
+          onClick={(e) => {
+            if (
+              e.target === e.currentTarget &&
+              e.clientY < e.currentTarget.getBoundingClientRect().top
+            )
+              e.currentTarget.close()
+          }}
+        >
+          <button type="button" onClick={() => styleDialog.current?.close()}>
+            Done
+          </button>
+          <h2 id="style-heading">Reading style</h2>
+          <fieldset>
+            <legend>Page turn</legend>
+            <div className="speed">
+              {(Object.keys(speeds) as Speed[]).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={name === speed}
+                  onClick={() => {
+                    setSpeed(name)
+                    localStorage.setItem('turnSpeed', name)
+                    window.dispatchEvent(new Event('interleaf-speed'))
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <small className="motion-note">
+              Animations are off while reduced motion is enabled.
+            </small>
+          </fieldset>
+          <label>
+            Paper
+            <select
+              value={paper}
+              onChange={(e) => {
+                tint(e.target.value)
+                localStorage.setItem('paper', e.target.value)
+                toggle(false)
+                localStorage.setItem('night', 'false')
+              }}
+            >
+              {['Ivory', 'Sepia', 'White'].map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+          {native && (
+            <>
+              <label>
+                Keep screen awake
+                <input
+                  type="checkbox"
+                  checked={awake}
+                  onChange={(e) => {
+                    stay(e.target.checked)
+                    localStorage.setItem('awake', String(e.target.checked))
+                  }}
+                />
+              </label>
+              <label>
+                Lock orientation
+                <input
+                  type="checkbox"
+                  checked={locked}
+                  onChange={(e) => {
+                    lock(e.target.checked)
+                    localStorage.setItem('locked', String(e.target.checked))
+                  }}
+                />
+              </label>
+            </>
+          )}
+          <label>
+            Typeface
+            <select
+              value={family}
+              onChange={(e) => {
+                face(e.target.value)
+                localStorage.setItem('family', e.target.value)
+              }}
+            >
+              {['serif', 'sans-serif', 'monospace', 'Literata', 'Atkinson'].map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          </label>
+          {(
+            [
+              ['Text size', size, 14, 32, 1, font, 'size'],
+              ['Line height', spacing, 1.2, 2.1, 0.05, leading, 'leading'],
+              ['Margins', margin, 2, 14, 1, inset, 'margin']
+            ] as const
+          ).map(([title, value, min, max, step, update, key]) => (
+            <label key={title}>
+              {title}
+              <input
+                type="range"
+                value={value}
+                min={min}
+                max={max}
+                step={step}
+                onChange={(e) => {
+                  update(Number(e.target.value))
+                  localStorage.setItem(key, e.target.value)
+                }}
+              />
+              {value}
+            </label>
+          ))}
+        </dialog>
+      )}
+      {editing && (
+        <form
+          className="sheet"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const b = editing
+            if (!b.cfi) return
+            current.current = {
+              ...b,
+              places: [
+                { cfi: b.cfi, fraction: b.fraction || 0, text: draft.trim(), date: Date.now() },
+                ...(b.places || [])
+              ]
+            }
+            save(current.current)
+            write('')
+            edit(null)
+            refresh(count + 1)
+          }}
+        >
+          <h2>Save this page</h2>
+          <textarea
+            autoFocus
+            placeholder="Add a thought (optional)"
+            value={draft}
+            onChange={(e) => write(e.target.value)}
+          />
+          <div>
+            <button type="button" onClick={() => edit(null)}>
+              Cancel
+            </button>
+            <button className="add">Save to journal</button>
+          </div>
+        </form>
+      )}
+      {hidden && (
+        <button className="show-controls" onClick={() => hide(false)}>
+          Show reading controls
+        </button>
+      )}
+      <header inert={hidden}>
+        <button aria-label="Back to library" onClick={exit}>
+          <ArrowLeft />
+        </button>
+        <span>{book.title}</span>
+        <ReaderTools reader={view.current} location={position} />
+        <button
+          aria-label="Save page"
+          disabled={progress === undefined}
+          onClick={() => edit(current.current)}
+        >
+          <NotebookPen size={20} />
+          {count > 0 && <sup>{count}</sup>}
+        </button>
+        <button
+          aria-label="Night mode"
+          aria-pressed={night}
+          onClick={() => {
+            toggle(!night)
+            localStorage.setItem('night', String(!night))
+            if (view.current?.renderer) style(view.current, size, !night)
+          }}
+        >
+          {night ? <Sun size={19} /> : <Moon size={19} />}
+        </button>
+        <button aria-label="Reading style" onClick={() => settings(true)}>
+          Aa
+        </button>
+      </header>
+      {error && <p role="alert">Couldn’t open this book. Try a DRM-free EPUB.</p>}
+      <div ref={host} className="pages" onClick={() => hide((old) => !old)} />
+      <footer inert={hidden}>
+        <input
+          className="seek"
+          type="range"
+          aria-label="Reading position"
+          min="0"
+          max="1000"
+          disabled={progress === undefined}
+          value={seek ?? Math.round((progress || 0) * 1000)}
+          onChange={(e) => slide(Number(e.target.value))}
+          onPointerCancel={() => slide(undefined)}
+          onPointerUp={(e) => {
+            void view.current?.goToFraction(Number(e.currentTarget.value) / 1000)
+            slide(undefined)
+          }}
+          onKeyUp={(e) => {
+            if (seek != null) {
+              void view.current?.goToFraction(Number(e.currentTarget.value) / 1000)
+              slide(undefined)
+            }
+          }}
+        />
+        <button
+          disabled={progress === undefined}
+          aria-label="Previous page"
+          onClick={() => view.current?.prev()}
+        >
+          <ChevronLeft />
+        </button>
+        <output aria-label="Reading progress">
+          {progress === undefined
+            ? error
+              ? 'Unavailable'
+              : 'Opening…'
+            : Math.round(seek == null ? progress * 100 : seek / 10) + '%'}
+        </output>
+        <button
+          disabled={progress === undefined}
+          aria-label="Next page"
+          onClick={() => view.current?.next()}
+        >
+          <ChevronRight />
+        </button>
+      </footer>
+    </article>
+  )
+}
+
+function App() {
+  const [books, set] = useState<Book[]>([]),
+    [active, open] = useState<Book>(),
+    [query, search] = useState(''),
+    [filter, choose] = useState('All'),
+    [error, warn] = useState(''),
+    [busy, wait] = useState(false)
+  const [editingBook, editor] = useState(false),
+    [data, manage] = useState(false),
+    [notice, report] = useState('')
+  const [shelf, selectShelf] = useState(''),
+    [order, sort] = useState('Recent'),
+    [ready, loaded] = useState(false)
+  const shelves = [...new Set(books.map((b) => b.shelf).filter((x): x is string => !!x))].sort()
+  const [recovery, checkpoint] = useState<number>()
+  const [detail, show] = useState<string>()
+  const selected = books.find((b) => b.id === detail)
+  const [tab, go] = useState('Home')
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const listener = Android.addListener('backButton', () => {
+      const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (modal) {
+        modal.close()
+        return
+      }
+      const cancel = document.querySelector<HTMLButtonElement>('.sheet button[type="button"]')
+      if (cancel) cancel.click()
+      else if (active) open(undefined)
+      else if (detail) show(undefined)
+      else if (query) search('')
+      else if (tab !== 'Home') go('Home')
+      else Android.minimizeApp()
+    })
+    return () => {
+      void listener.then((l) => l.remove())
+    }
+  }, [active, tab, query, detail])
+  const picker = useRef<HTMLInputElement>(null)
+  const latestAdd = useRef(add)
+  latestAdd.current = add
+  useEffect(() => {
+    if (!native || !ready) return
+    const listener = storage.addListener('epub', async () => {
+      try {
+        const { path } = await storage.incoming()
+        if (!path) return
+        const r = await fetch(Capacitor.convertFileSrc(path))
+        if (!r.ok) throw Error()
+        const f = new File([await r.blob()], 'incoming.epub', { type: 'application/epub+zip' })
+        await latestAdd.current(f)
+      } catch {
+        warn('Could not open the shared EPUB. Try Import.')
+      }
+    })
+    return () => {
+      void listener.then((l) => l.remove())
+    }
+  }, [ready])
+  async function snapshot(records: Book[]) {
+    const stored = records.filter((b) => !samples.includes(b))
+    if (!stored.length) return
+    const d = await db
+    const byId = new Map(stored.map((b) => [b.id, b]))
+    const blob = await backup(stored, (id) =>
+      byId.get(id)?.onDisk ? readNative(id) : d.get('files', id)
+    )
+    const stamp = Date.now()
+    await d.put(
+      'files',
+      new File([blob], 'recovery.interleaf', { lastModified: stamp }),
+      'recovery'
+    )
+    checkpoint(stamp)
+  }
+  useEffect(() => {
+    if (!ready) return
+    let stale = false
+    void db
+      .then((d) => d.get('files', 'recovery'))
+      .then((f: File | undefined) => {
+        if (stale) return
+        if (f) checkpoint(f.lastModified)
+        if (!busy && !active && (!f || Date.now() - f.lastModified > 86400000))
+          return snapshot(books)
+      })
+      .catch(() => warn('Local recovery copy unavailable. Create a manual backup.'))
+    return () => {
+      stale = true
+    }
+  }, [ready, active, books, busy])
+  async function remove(b: Book) {
+    try {
+      const d = await db
+      try {
+        await snapshot(books)
+      } catch {
+        if (!confirm('Could not create a recovery copy. Delete anyway?')) return
+      }
+      if (native) await storage.remove({ id: b.id })
+      const tx = d.transaction(['books', 'files'], 'readwrite')
+      await Promise.all([
+        tx.objectStore('books').delete(b.id),
+        tx.objectStore('files').delete(b.id),
+        tx.done
+      ])
+      if (b.onDisk) await eraseNative(b.id).catch(() => warn('File cleanup incomplete.'))
+      if (b.id.length === 1) localStorage.setItem('hidden/' + b.id, '1')
+      set((old) => old.filter((x) => x.id !== b.id))
+      show(undefined)
+      editor(false)
+      selectShelf('')
+    } catch {
+      alert('Could not remove this book.')
+    }
+  }
+  async function transfer(file?: File) {
+    wait(true)
+    report('')
+    try {
+      const d = await db
+      if (!file) {
+        await deliver(
+          'Interleaf-' + new Date().toISOString().slice(0, 10) + '.interleaf',
+          await backup(
+            books.filter((b) => !samples.includes(b)),
+            (id) => (books.find((b) => b.id === id)?.onDisk ? readNative(id) : d.get('files', id))
+          )
+        )
+        report('Backup prepared. Keep a copy outside the app.')
+      } else {
+        const rows = (await unpack(file)).filter(
+          ({ book }) => !books.some((b) => b.id === book.id && !samples.includes(b))
+        )
+        if (!rows.length) {
+          report('All books already exist. Nothing changed.')
+          return
+        }
+        if (!confirm('Restore ' + rows.length + ' books? Existing records will be kept.')) return
+        const tx = d.transaction(['books', 'files'], 'readwrite')
+        for (const row of rows) {
+          void tx.objectStore('books').put(row.book, row.book.id)
+          if (row.file) void tx.objectStore('files').put(row.file, row.book.id)
+        }
+        await tx.done
+        set((old) => [
+          ...rows.map((r) => r.book),
+          ...old.filter((b) => !rows.some((r) => r.book.id === b.id))
+        ])
+        report('Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'))
+      }
+    } catch {
+      report(
+        file
+          ? 'Restore failed. Check the mobile backup and storage.'
+          : 'Export canceled or unavailable.'
+      )
+    } finally {
+      wait(false)
+    }
+  }
+  useEffect(() => {
+    library()
+      .then((rows) =>
+        set(
+          [
+            ...rows,
+            ...samples.filter(
+              (b) => !localStorage.getItem('hidden/' + b.id) && !rows.some((r) => r.id === b.id)
+            )
+          ].sort((a, b) => b.time - a.time)
+        )
+      )
+      .then(() => loaded(true))
+      .catch(() => warn('Local storage unavailable.'))
+  }, [])
+  function save(b: Book) {
+    set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
+    persist(b).catch(() => warn('Could not save changes. Check device storage.'))
+  }
+  async function add(file: File) {
+    wait(true)
+    warn('')
+    let parsed: Awaited<ReturnType<typeof makeBook>> | undefined
+    try {
+      if (!/\.epub$/i.test(file.name) || file.size > maxSize) {
+        warn('Choose an EPUB up to 300 MB.')
+        return
+      }
+      const id = await fingerprint(file)
+      const known = books.find((b) => b.id === id)
+      if (known) {
+        open(known)
+        return
+      }
+      parsed = await makeBook(file)
+      const m = parsed.metadata
+      const cover = await thumbnail(parsed).catch(() => undefined)
+      const b = {
+        id,
+        onDisk: native,
+        cover,
+        title: label(m.title) || file.name.slice(0, -5),
+        author: label(m.author) || 'Unknown author',
+        time: Date.now()
+      }
+      if (native) await storeNative(id, file)
+      const tx = (await db).transaction(['files', 'books'], 'readwrite')
+      await Promise.all([
+        native ? undefined : tx.objectStore('files').put(file, id),
+        tx.objectStore('books').put(b, id),
+        tx.done
+      ])
+      set((old) => [b, ...old])
+      choose('All')
+      selectShelf('')
+      search('')
+      open(b)
+    } catch {
+      warn('Couldn’t import this EPUB. Check the file and available storage.')
+    } finally {
+      parsed?.destroy()
+      wait(false)
+    }
+  }
+  if (active)
+    return <Reader key={active.id} book={active} save={save} exit={() => open(undefined)} />
+  if (selected)
+    return (
+      <main className="detail">
+        {editingBook && (
+          <BookEditor
+            book={selected}
+            shelves={shelves}
+            close={() => editor(false)}
+            save={(b) => {
+              save(b)
+              editor(false)
+            }}
+            remove={remove}
+          />
+        )}
+        {error && <p role="alert">{error}</p>}
+        <header>
+          <button aria-label="Back" onClick={() => show(undefined)}>
+            <ArrowLeft />
+          </button>
+          Book details
+          <button
+            aria-label="Favorite"
+            onClick={() => save({ ...selected, marked: !selected.marked })}
+          >
+            <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
+          </button>
+        </header>
+        <Cover book={selected} />
+        <h2>{selected.title}</h2>
+        <span>{selected.author}</span>
+        <button className="edit-book" onClick={() => editor(true)}>
+          Edit book · {stateOf(selected)}
+          {selected.shelf ? ' · ' + selected.shelf : ''}
+        </button>
+        <div className="stars">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              aria-label={n + ' stars'}
+              onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
+            >
+              <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
+            </button>
+          ))}
+        </div>
+        {!selected.manual && (
+          <button className="add" onClick={() => open(selected)}>
+            <BookOpen size={19} />
+            {selected.cfi
+              ? 'Resume · ' + Math.round((selected.fraction || 0) * 100) + '%'
+              : 'Start reading'}
+          </button>
+        )}
+        <h3>From your journal</h3>
+        <Notes books={[selected]} save={save} open={open} detail />
+      </main>
+    )
+  const latest = books.find((b) => b.cfi && !b.manual) || books.find((b) => !b.manual)
+  const shown =
+    tab === 'Home'
+      ? books
+      : books
+          .filter(
+            (b) =>
+              (filter === 'All' ||
+                (filter === 'Saved'
+                  ? b.marked
+                  : filter === 'Imported'
+                    ? !b.manual && b.id.length > 1
+                    : stateOf(b) === filter)) &&
+              (!shelf || b.shelf === shelf) &&
+              [b.title, b.author, b.isbn, b.shelf]
+                .join(' ')
+                .toLowerCase()
+                .includes(query.toLowerCase())
+          )
+          .sort((a, b) =>
+            order === 'Title'
+              ? a.title.localeCompare(b.title)
+              : order === 'Author'
+                ? a.author.localeCompare(b.author)
+                : order === 'Rating'
+                  ? (b.rating || 0) - (a.rating || 0)
+                  : b.time - a.time
+          )
+  return (
+    <main>
+      {editingBook && (
+        <BookEditor
+          shelves={shelves}
+          close={() => editor(false)}
+          save={(b) => {
+            save(b)
+            editor(false)
+            show(b.id)
+          }}
+        />
+      )}
+      {data && (
+        <Sheet title="Library backup" close={() => manage(false)}>
+          <p>
+            Includes books, EPUB files, covers and journal entries. Store the unencrypted file
+            privately. Restore adds missing books only.
+          </p>
+          <div className="actions">
+            <button disabled={busy} className="add" onClick={() => transfer()}>
+              Create backup
+            </button>
+            <label>
+              Restore
+              <input
+                hidden
+                aria-label="Restore file"
+                disabled={busy}
+                type="file"
+                accept=".interleaf"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) void transfer(f)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+          </div>
+          {recovery && (
+            <button
+              disabled={busy}
+              onClick={async () => {
+                const file = await (await db).get('files', 'recovery')
+                if (file) void transfer(file)
+              }}
+            >
+              Recover missing books · {new Date(recovery).toLocaleDateString()}
+            </button>
+          )}
+          <p>
+            One local recovery copy is kept for up to the next snapshot. It includes deleted books
+            until replaced.
+          </p>
+          <p role="status">{busy ? 'Working…' : notice}</p>
+        </Sheet>
+      )}
+      <header>
+        <h1>
+          <Leaf />
+          Interleaf
+        </h1>
+        <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
+          <Plus size={18} />
+          {busy ? 'Adding…' : 'Import'}
+        </button>
+        <input
+          hidden
+          type="file"
+          ref={picker}
+          accept=".epub,application/epub+zip"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) add(f)
+            e.target.value = ''
+          }}
+        />
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {tab === 'Discover' ? (
+        <Discover books={books} show={show} />
+      ) : tab === 'Journal' ? (
+        <>
+          <Notes books={books} save={save} open={open} />
+        </>
+      ) : (
+        <>
+          {tab === 'Home' && latest && !query && (
+            <button className="hero" onClick={() => open(latest)}>
+              <Cover book={latest} />
+              <div>
+                <small>{latest.cfi ? 'CONTINUE READING' : 'FEATURED READ'}</small>
+                <h2>{latest.title}</h2>
+                <span>
+                  {latest.author}
+                  {latest.cfi ? ' · ' + Math.round((latest.fraction || 0) * 100) + '%' : ''}
+                </span>
+                {latest.cfi && <progress max={1} value={latest.fraction || 0} />}
+                <b>
+                  {latest.cfi ? 'Resume' : 'Start reading'} <ArrowRight size={17} />
+                </b>
+              </div>
+            </button>
+          )}
+          {tab === 'Home' && <Activity />}
+          <div className="heading">
+            <h2>{tab === 'Home' ? 'On your shelf' : 'My library'}</h2>
+            {tab === 'Home' && (
+              <button onClick={() => go('Library')}>
+                View all <ChevronRight size={16} />
+              </button>
+            )}
+          </div>
+          {tab === 'Library' && (
+            <>
+              <label>
+                <Search size={19} />
+                <input
+                  placeholder="Search by title or author"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {query && (
+                  <button aria-label="Clear" onClick={() => search('')}>
+                    <X />
+                  </button>
+                )}
+              </label>
+              <nav>
+                {['All', 'Reading', 'Saved', 'Imported', 'Want to read', 'Finished', 'Dropped'].map(
+                  (f) => (
+                    <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
+                      {f}
+                    </button>
+                  )
+                )}
+              </nav>
+              <div className="actions library-actions">
+                <button onClick={() => editor(true)}>Add manually</button>
+                <button
+                  onClick={() => {
+                    report('')
+                    manage(true)
+                  }}
+                >
+                  Backup
+                </button>
+              </div>
+              <div className="actions filters">
+                <select
+                  aria-label="Shelf"
+                  value={shelf}
+                  onChange={(e) => selectShelf(e.target.value)}
+                >
+                  <option value="">All shelves</option>
+                  {shelves.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+                <select aria-label="Sort" value={order} onChange={(e) => sort(e.target.value)}>
+                  {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+          <section>
+            {(tab === 'Home' ? shown.slice(0, 6) : shown).map((b) => (
+              <div key={b.id} className="item">
+                <button onClick={() => show(b.id)}>
+                  <Cover book={b} />
+                  <strong>{b.title}</strong>
+                  <span>{b.author}</span>
+                </button>
+                <button
+                  className="mark"
+                  aria-label={'Save ' + b.title}
+                  aria-pressed={!!b.marked}
+                  onClick={() => save({ ...b, marked: !b.marked })}
+                >
+                  <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
+                </button>
+              </div>
+            ))}
+          </section>
+          {!shown.length && (
+            <p>
+              <LibraryBig />{' '}
+              {query
+                ? 'No matching books.'
+                : filter === 'Saved'
+                  ? 'Tap a bookmark to save a book.'
+                  : filter === 'Reading'
+                    ? 'Open a book to start reading.'
+                    : 'Import an EPUB to add it here.'}
+            </p>
+          )}
+        </>
+      )}
+      <nav className="dock" aria-label="Main">
+        {(
+          [
+            ['Home', House],
+            ['Library', LibraryBig],
+            ['Discover', Compass],
+            ['Journal', NotebookPen]
+          ] as const
+        ).map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-current={tab === name ? 'page' : undefined}
+            onClick={() => {
+              go(name)
+              search('')
+              choose('All')
+              window.scrollTo(0, 0)
+            }}
+          >
+            <Icon size={21} />
+            {name}
+          </button>
+        ))}
+      </nav>
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)
+
+async function thumbnail(book: Awaited<ReturnType<typeof makeBook>>) {
+  const blob = await book.getCover()
+  if (!blob || blob.size > 6000000 || !/^image\/(jpeg|png|webp)$/.test(blob.type)) return
+  const image = await createImageBitmap(blob, { resizeWidth: 320, resizeHeight: 470 })
+  const canvas = document.createElement('canvas')
+  canvas.width = 320
+  canvas.height = 470
+  canvas.getContext('2d')!.drawImage(image, 0, 0)
+  image.close()
+  return canvas.toDataURL('image/jpeg', 0.84)
+}

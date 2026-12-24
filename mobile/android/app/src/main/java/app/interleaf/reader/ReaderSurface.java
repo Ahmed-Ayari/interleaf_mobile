@@ -1,0 +1,43 @@
+package app.interleaf.reader;
+
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "ReaderSurface")
+public class ReaderSurface extends Plugin {
+    private Drawable previous;
+    private boolean active;
+
+    @PluginMethod
+    public void update(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            boolean reading = call.getBoolean("active", false);
+            int awake = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if (reading && call.getBoolean("awake", false)) getActivity().getWindow().addFlags(awake);
+            else getActivity().getWindow().clearFlags(awake);
+            getActivity().setRequestedOrientation(reading && call.getBoolean("locked", false)
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            View decor = getActivity().getWindow().getDecorView();
+            if (call.getBoolean("active", false)) {
+                if (!active && decor.getBackground() != null) {
+                    Drawable.ConstantState state = decor.getBackground().getConstantState();
+                    previous = state == null ? decor.getBackground() : state.newDrawable();
+                }
+                active = true;
+                // Capacitor may pad the decor view around the camera cutout.
+                decor.setBackground(new android.graphics.drawable.ColorDrawable(
+                    call.getBoolean("night", false) ? 0xff192720 : 0xfffaf7ee));
+            } else if (active) {
+                decor.setBackground(previous);
+                previous = null;
+                active = false;
+            }
+            call.resolve();
+        });
+    }
+}

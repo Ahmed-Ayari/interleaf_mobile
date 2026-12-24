@@ -1,0 +1,42 @@
+# Interleaf for Android
+
+**Status** · Android debug build · Phases 4–6 implemented, device validation in progress
+
+[Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
+
+## Project description
+
+Interleaf is a standalone, offline-first Android reading app for personal EPUB libraries and reading journals. The app keeps the desktop name and uses a warm paper palette, forest green controls and a full-screen reader. No account is required. Open Library search and explicit dictionary lookups need the internet. The desktop app stays separate.
+
+React and TypeScript run in Capacitor. Foliate renders the books. Android uses SQLite for reading records, native private files for new EPUBs, IndexedDB for covers, recovery and older or restored EPUBs, and local preferences for goals and reading style.
+
+## Progress
+
+- [x] Phases 1–3 · Standalone Android shell, local imports, library, reader, favorites, notes, basic statistics, Open Library catalogue, full-screen mode and adjustable turns.
+- [x] Phase 4 · Contents and chapter jumps, in-book search, draggable progress, estimated remaining time, Literata and Atkinson fonts, paper colors, selected-text lookup through Wiktionary, highlight editing in the journal, orientation lock and keep-awake options.
+- [x] Phase 5 · Manual records, one named shelf per book, reading status, filters, sorting, cover and metadata editing, ISBN recognition from a barcode photo, confirmed deletion, Android Open with for EPUB content URIs and chunked fingerprinting. Imports are capped at 300 MiB.
+- [x] Phase 5 · Manual backup, validated restore of missing records and a rolling local recovery snapshot. The archive includes book records, covers, EPUBs and journal entries. It excludes device settings and activity history.
+- [x] Phase 6 · Entry editing and deletion, highlight recoloring, per-book reviews, standalone book notes, Markdown formatting controls and rendered preview, tags, journal search, quote PNG sharing and Markdown export.
+- [ ] Phase 7 · Personalized discovery, similar books and catalogue-to-library workflow.
+- [ ] Phase 8 · Long-term statistics, calendar, yearly goals and reports.
+- [ ] Phase 9 · Global themes, localization, reminders and storage management.
+- [ ] Phase 10 · Accessibility and device matrix, performance profiling, signing and release.
+
+## How to use this build
+
+1. In a book, tap the page to reveal controls. Open the list icon for chapters and text search. Drag the bottom slider to move through the book. Open Aa for paper, fonts, orientation, screen and motion options.
+2. In Library, use Add manually for a printed book or Import for an EPUB. Open book details and choose Edit book to change the cover, status or shelf. Delete requires confirmation.
+3. Open Journal to search text and tags. The pencil edits notes or highlights. Use Share image for a quote card and Export .md for a readable journal.
+4. Use Library → Backup → Create backup, then choose a private destination. Restore skips books already present. The unencrypted mobile archive is separate from the desktop SQLite backup. A local snapshot is made before deletion and on library use when due after 24 hours. It can retain deleted records until replaced and is lost when app data is cleared.
+
+## Verification and follow-up
+
+- [x] Android debug build, installation and launch on a Galaxy A52s. Checked the library, manual-entry form, recovery control, reading controls and chapter navigation using bundled content.
+- [x] Chrome mobile tests cover reading, swipe recovery, search, chapter and percentage jumps, manual books, shelves, reviews, tagged notes, editing, PNG and Markdown downloads, deletion, invalid archive handling and restoration with temporary data.
+- [ ] Exercise physical ISBN scanning, external file-manager handlers, Android share destinations, orientation and sleep behavior, and native imports near the size ceiling. The browser tests do not prove those Android integrations.
+- [ ] Test restore on a second device and profile large libraries. A single local recovery copy is not a substitute for an exported backup.
+- [ ] Desktop snapshot interoperability, additional recovery history and production release checks remain open. Rich formatting uses Markdown with a preview, not a WYSIWYG editor. No cloud synchronization is planned for this milestone.
+
+## Build and checks
+
+Run from the mobile directory using Node 24 or 26, Android SDK 36 and JDK 21. Install with `npm ci --allow-remote=root`, run `npm run android` and `npm test`, then run `gradlew.bat assembleDebug` from the Android directory. The APK is generated locally under `mobile/android/app/build/outputs/apk/debug/`. Build artifacts and personal library files are excluded from source control.

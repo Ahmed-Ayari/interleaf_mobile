@@ -1,0 +1,6 @@
+{
+  "appId": "app.interleaf.reader",
+  "appName": "Interleaf",
+  "webDir": "dist",
+  "loggingBehavior": "none"
+}

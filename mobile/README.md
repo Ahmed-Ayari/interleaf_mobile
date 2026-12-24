@@ -1,0 +1,29 @@
+# Interleaf for Android
+
+Standalone reading app in development. See [project progress](../INTERLEAF_ANDROID.md). Run from this directory inside the desktop repository with Node 24 or 26, npm, Android SDK 36 and JDK 21. Set ANDROID_HOME and JAVA_HOME to the SDK and JDK directories.
+
+```powershell
+npm.cmd ci --allow-remote=root
+npm.cmd run android
+npm.cmd test
+Set-Location android
+.\gradlew.bat assembleDebug
+```
+
+The remote dependency is the same pinned Foliate tarball used by desktop. The Android script generates three short sample EPUBs, copies the desktop EPUB safety and cleanup helpers, type-checks the mobile app, builds the web bundle and syncs Capacitor. The Gradle command produces `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+For browser development run `npm.cmd run dev`. The smoke test requires installed Chrome and a built bundle. It imports a local sample through the file chooser, advances a page, reloads, checks restored progress and returns to the imported collection.
+
+## Data and limitations
+
+Android stores reading records, ratings and journal entries in native SQLite. The first launch imports existing IndexedDB records without deleting them. New Android imports are written to private device files. Existing and restored EPUBs and cover images use IndexedDB. Settings, daily goals and reading time use localStorage. The browser preview keeps reading records in IndexedDB. Clearing app data or uninstalling removes imports and progress. Keep original EPUB files elsewhere. Browser and Android libraries are independent. Library → Backup creates a mobile-only .interleaf archive. Restore adds missing books without overwriting existing records. The device also stores one recovery snapshot when the library is opened or changed after 24 hours, and before deleting a book. This unencrypted snapshot may contain deleted items and is lost on uninstall. Export a separate copy before changing phones. The desktop backup format is different. There is no account or cloud sync. Discover offers unread titles offline and sends submitted catalogue searches to Open Library.
+
+Use trusted DRM-free EPUBs up to 300 MiB. Duplicate detection hashes one MiB at a time. Large imports and backups still require free memory and storage. Use the Android file manager’s Open with action for files served as application/epub+zip. For printed books, use Add manually and Scan ISBN with a clear photo of the barcode. Saved marks a book as a favorite. The reader notebook saves page locations and optional notes in Journal. Tap a journal entry to revisit that passage. Night mode and font size persist locally. Tap the reading area to hide or show controls. Android Back returns to the originating tab, clears search or returns Home, then minimizes the app.
+
+The smoke test also checks favorites, duplicate import, journal persistence and night mode. It exercises details, ratings, highlight selection, goal changes and the Discover screen without submitting network requests. Tap Today’s reading to see the last seven days and adjust the 15-minute default. Time counts while the reader is visible, with a three-minute idle limit.
+
+## Page turns
+
+Open **Aa → Page turn** in a reflowable EPUB. Paper uses a moving edge and a 460 ms full-page slide. Swift takes 270 ms without the edge. Instant skips the settling animation. Partial swipes settle sooner. The preference is local and the system reduced-motion setting overrides it. Fixed-layout EPUBs retain Foliate’s own controls.
+
+The mobile Vite plugin adapts the pinned Foliate paginator at build time. Recheck the hooks and rerun the smoke tests when changing Foliate. Test both single-chapter pagination and chapter boundaries.

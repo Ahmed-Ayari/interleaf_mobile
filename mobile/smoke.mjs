@@ -159,6 +159,13 @@ try {
     buffer: Buffer.from(makeEpub({ chapters: ['<p>One page at a time. </p>'.repeat(80)] }))
   })
   await page.waitForFunction(() => document.querySelector('footer')?.innerText.includes('%'))
+  // Wait for the embedded chapter to be painted before dispatching touch input.
+  const chapterFrame = page.frames().find((f) => f.url().startsWith('blob:'))
+  await chapterFrame.locator('p').first().waitFor()
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
   const original = await progress.innerText()
   const cdp = await page.context().newCDPSession(page)
   const swipe = async (from, to) => {
@@ -173,6 +180,11 @@ try {
   }
   await swipe(320, 75)
   await page.waitForFunction((old) => document.querySelector('footer').innerText !== old, original)
+  await page.waitForFunction(
+    () =>
+      !document.documentElement.dataset.leaf &&
+      Number(document.querySelector('.paper-edge')?.style.opacity) === 0
+  )
   await swipe(75, 320)
   await page.waitForFunction((old) => document.querySelector('footer').innerText === old, original)
   await aa.click()

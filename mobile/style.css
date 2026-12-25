@@ -130,7 +130,7 @@ progress {
 }
 label {
   background: #eeeee5;
-  color: #647169;
+  color: #47584e;
   border-radius: 14px;
   padding: 0 14px;
   margin: 16px 0 12px;
@@ -1071,4 +1071,285 @@ article.night .tools input::placeholder {
 }
 article.night .tools .entry {
   border-color: #405448;
+}
+
+/* Use the rounded field as the focus target, including Android text input. */
+:root {
+  --field-ring: #397458;
+  --field-ink: #203b31;
+  --field-bg: #eeeee5;
+}
+article.night {
+  --field-ring: #bcdba6;
+  --field-ink: #ede7d7;
+  --field-bg: #304937;
+}
+:where(button, select, label, input, a, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+button:where(:not(.entry)),
+select,
+.actions label {
+  border-radius: 12px;
+}
+button:active:not(:disabled),
+.actions label:active {
+  opacity: 0.72;
+}
+button:focus-visible,
+select:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--field-ring);
+  outline-offset: 2px;
+}
+nav:not(.dock) {
+  overflow: visible;
+}
+.dock button:focus-visible {
+  outline-offset: -2px;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 3px 4px 3px 14px;
+  background: var(--field-bg);
+  color: var(--field-ink);
+  border-radius: 16px;
+  margin: 14px 0;
+}
+.search-field > svg {
+  flex: none;
+  color: currentColor;
+  opacity: 0.75;
+  margin-right: 3px;
+}
+.search-field input {
+  appearance: none;
+  flex: 1;
+  min-height: 44px;
+  width: 0;
+  margin: 0;
+}
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.search-field input::placeholder,
+.fields input::placeholder {
+  color: currentColor;
+  opacity: 0.72;
+}
+.search-field button {
+  min-height: 44px;
+  min-width: 44px;
+  flex: none;
+  border-radius: 13px;
+}
+.search-field button:focus-visible {
+  outline-offset: -4px;
+}
+.search-field .search-action {
+  background: #214b3a;
+  color: #fff;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.search-field .search-action:focus-visible {
+  outline-color: white;
+}
+.search-field .search-action:disabled {
+  opacity: 1;
+  color: var(--field-ink);
+  background: transparent;
+}
+.night .search-action:enabled {
+  background: #c5dfac;
+  color: #192720;
+}
+.search-field:focus-within,
+label:has(> input:focus:not([type='range'], [type='checkbox'], [type='file'])),
+label:has(> select:focus) {
+  box-shadow: inset 0 0 0 2px var(--field-ring);
+}
+.search-field input:focus,
+label > select:focus,
+label > input:focus:not([type='range'], [type='checkbox'], [type='file']) {
+  outline: none;
+}
+label:has(> select:focus) {
+  border-radius: 12px;
+}
+label > input:not([type='file'], [type='checkbox'], [type='range']),
+label > select {
+  min-height: 44px;
+  color: var(--field-ink);
+}
+.fields > label,
+.activityMore label {
+  color: #46584c;
+}
+.fields select,
+.filters select,
+.activityMore select,
+.type select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23557562' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 3px center;
+  background-repeat: no-repeat;
+  padding-right: 24px;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.filters select {
+  background-position: right 12px center;
+  padding-right: 34px;
+}
+.night .type select {
+  appearance: auto;
+  background-image: none;
+  padding: 0;
+}
+.fields select {
+  text-align: right;
+}
+.tools .fields label,
+.actions label {
+  cursor: pointer;
+}
+.tools .fields > label:has(input) {
+  cursor: text;
+}
+.empty-library {
+  margin: 28px auto;
+  text-align: center;
+  color: #52665a;
+}
+.empty-library p {
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.empty-library button {
+  margin: auto;
+  font-weight: 600;
+  padding-inline: 14px;
+  color: #214b3a;
+}
+.catalogue-hint {
+  white-space: normal;
+  font-size: 13px;
+  color: #57695c;
+}
+.catalogue-result {
+  padding: 16px 0;
+  border-bottom: 1px solid #deded3;
+  overflow-wrap: anywhere;
+}
+.catalogue-result div {
+  margin-top: 5px;
+  color: #57695c;
+}
+.entry > div {
+  min-width: 0;
+}
+.entry span {
+  overflow-wrap: anywhere;
+}
+.heading > button {
+  flex: none;
+}
+@media (max-width: 350px) {
+  .heading h2 {
+    font-size: 20px;
+  }
+  .search-field {
+    gap: 2px;
+    padding-left: 10px;
+  }
+  .search-field input {
+    font-size: 14px;
+  }
+  .search-field .search-action {
+    padding: 0 10px;
+  }
+}
+@media (forced-colors: active) {
+  .search-field:focus-within,
+  label:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
+/* Keep focused controls above the pinned navigation and out of the keyboard. */
+main :is(button, input, select, textarea) {
+  scroll-margin-block: 20px calc(104px + env(safe-area-inset-bottom));
+}
+dialog :is(button, input, select, textarea) {
+  scroll-margin-block: 12px;
+}
+:root:has(dialog[open]) {
+  overflow: hidden;
+}
+.search-field + p {
+  margin: 24px auto;
+  line-height: 1.55;
+  text-align: center;
+  max-width: 32ch;
+}
+.search-field > button.clear-field:active {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+:where(.dock, nav[aria-label='Filter books']) button {
+  user-select: none;
+}
+nav[aria-label='Filter books'] button {
+  min-height: 44px;
+}
+nav[aria-label='Filter books'] button[aria-pressed='true'] {
+  border-color: #214b3a;
+}
+.entry {
+  border-radius: 0;
+}
+button.entry:focus-visible {
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.sheet label:has(select),
+.sheet label:has(input[type='checkbox']) {
+  cursor: pointer;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .dock {
+    padding-block: 4px;
+  }
+  .dock button {
+    flex-direction: row;
+    min-height: 44px;
+  }
+  .dock svg {
+    padding: 5px;
+  }
+}
+/* In a short WebView keep the live results above the keyboard. */
+@media (max-height: 580px) {
+  main:has(> .search-field input:not(:placeholder-shown)):has(> .library-actions) {
+    display: flex;
+    flex-direction: column;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+  main:has(> .search-field input:not(:placeholder-shown)):has(> .library-actions)
+    > :is(header, .heading) {
+    display: none;
+  }
+  main:has(> .search-field input:not(:placeholder-shown)) > .actions {
+    order: 1;
+  }
+  main:has(> .search-field input:not(:placeholder-shown)) > .search-field {
+    margin: 6px 0 10px;
+  }
+  main:has(> .search-field input:not(:placeholder-shown)) > nav:not(.dock) {
+    padding-bottom: 14px;
+  }
 }

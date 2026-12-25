@@ -1,6 +1,6 @@
 # Interleaf for Android
 
-**Status** · Android debug build · Phases 4–6 implemented, device validation in progress
+**Status** · Phases 1–8 implemented. Phase 9 validation and Phase 10 release preparation are in progress.
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
 
@@ -17,10 +17,10 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Phase 5 · Manual records, one named shelf per book, reading status, filters, sorting, cover and metadata editing, ISBN recognition from a barcode photo, confirmed deletion, Android Open with for EPUB content URIs and chunked fingerprinting. Imports are capped at 300 MiB.
 - [x] Phase 5 · Manual backup, validated restore of missing records and a rolling local recovery snapshot. The archive includes book records, covers, EPUBs and journal entries. It excludes device settings and activity history.
 - [x] Phase 6 · Entry editing and deletion, highlight recoloring, per-book reviews, standalone book notes, Markdown formatting controls and rendered preview, tags, journal search, quote PNG sharing and Markdown export.
-- [ ] Phase 7 · Personalized discovery, similar books and catalogue-to-library workflow.
-- [ ] Phase 8 · Long-term statistics, calendar, yearly goals and reports.
-- [ ] Phase 9 · Global themes, localization, reminders and storage management.
-- [ ] Phase 10 · Accessibility and device matrix, performance profiling, signing and release.
+- [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
+- [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
+- [ ] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Remaining work includes Arabic translation, daily recurrence and system bar checks.
+- [ ] Phase 10 · Signed APK and AAB signatures verified. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. TalkBack bound on the A52s. Verify spoken focus order, additional Android devices and a clean signed install before publishing.
 
 ## How to use this build
 

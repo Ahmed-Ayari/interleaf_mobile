@@ -1,5 +1,7 @@
+import { t } from './preferences'
+import { SearchField } from './SearchField'
 import { useState, useRef, useEffect } from 'react'
-import { List, Search, X } from 'lucide-react'
+import { List, X } from 'lucide-react'
 
 type Chapter = { label: string; href?: string; subitems?: Chapter[] }
 type Hit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
@@ -65,14 +67,14 @@ export function ReaderTools({
   }
   return (
     <>
-      <button aria-label="Contents and search" disabled={!reader} onClick={() => set(true)}>
+      <button aria-label={t('Contents and search')} disabled={!reader} onClick={() => set(true)}>
         <List size={21} />
       </button>
       {visible && (
         <dialog
           ref={dialog}
           className="sheet tools"
-          aria-label="Contents and search"
+          aria-label={t('Contents and search')}
           onClose={() => {
             set(false)
             reader?.clearSearch()
@@ -83,12 +85,12 @@ export function ReaderTools({
         >
           <button
             className="close"
-            aria-label="Close contents"
+            aria-label={t('Close contents')}
             onClick={() => dialog.current?.close()}
           >
             <X />
           </button>
-          <h2>In this book</h2>
+          <h2>{t('In this book')}</h2>
           <p>
             {location.chapter}
             {location.minutes != null ? ' · About ' + location.minutes + ' min left in book' : ''}
@@ -99,22 +101,19 @@ export function ReaderTools({
               void find()
             }}
           >
-            <label>
-              <input
-                placeholder="Search in this book"
-                value={q}
-                onChange={(e) => {
-                  generation.current++
-                  query(e.target.value)
-                  results([])
-                  status('')
-                  reader?.clearSearch()
-                }}
-              />
-              <button aria-label="Find">
-                <Search />
-              </button>
-            </label>
+            <SearchField
+              label="Search in this book"
+              placeholder={t('Search in this book')}
+              submit="Find"
+              value={q}
+              onChange={(text) => {
+                generation.current++
+                query(text)
+                results([])
+                status('')
+                reader?.clearSearch()
+              }}
+            />
           </form>
           <div role="status">{message}</div>
           {hits.map((h) => (

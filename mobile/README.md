@@ -27,3 +27,45 @@ The smoke test also checks favorites, duplicate import, journal persistence and 
 Open **Aa → Page turn** in a reflowable EPUB. Paper uses a moving edge and a 460 ms full-page slide. Swift takes 270 ms without the edge. Instant skips the settling animation. Partial swipes settle sooner. The preference is local and the system reduced-motion setting overrides it. Fixed-layout EPUBs retain Foliate’s own controls.
 
 The mobile Vite plugin adapts the pinned Foliate paginator at build time. Recheck the hooks and rerun the smoke tests when changing Foliate. Test both single-chapter pagination and chapter boundaries.
+
+## Personalization
+
+Open Settings beside Import. System follows Android appearance. Reader paper and night mode remain separate. Hide or restore Home sections and replay the three-step guide from Settings.
+
+Import one TTF, OTF, WOFF or WOFF2 file up to 8 MiB. Importing replaces the previous custom font. Fonts, preferences and reading-time history are local to this installation and excluded from book backups.
+
+Turning off online lookups hides Open Library search and Wiktionary. Disabling time tracking preserves existing history and reading positions. Storage shows imported EPUB bytes and the recovery copy separately. Clearing time history leaves books, notes and reading positions intact.
+
+Daily reminders default to off. On Android, test permission denial, enabling, rescheduling and cancellation with the screen locked. Delivery may be delayed by Android power management. Browser tests cannot verify delivery.
+
+Run `npm.cmd run build` then `npm.cmd test` with Chrome installed to run the reader, library, UI and settings suites.
+
+## Discovery and reading reports
+
+Discover prioritizes saved unread books and matches shelves or authors from saved, finished and highly rated books. Book details also lists related titles. Ranking runs locally. Open Library results save as manual records. Matching titles and authors link to the existing record.
+
+Expand Today’s reading on Home and tap Reading report. Select a day for its duration or browse earlier months. Filled days use the current daily goal. Each calendar year has its own hour target, initially 50 hours. CSV export contains monthly totals in seconds and active days for the displayed year. Untracked periods contribute zero.
+
+The discovery suite uses a simulated Open Library response and a fixed date to check persistence, ranking, calendar boundaries and CSV totals.
+
+## Release preparation
+
+From `mobile`, run `npm.cmd run android` and `npm.cmd test`. Then in `mobile/android` with the Android SDK and JDK 21 configured, run `.\gradlew.bat :app:lintRelease :app:assembleRelease :app:bundleRelease`. Check `app/build/reports/lint-results-release.html` and the artifacts in `app/build/outputs`.
+
+With no signing credentials, release builds are unsigned. For signing, supply these environment variables from a private secret store, with the keystore outside the repository.
+
+- `INTERLEAF_KEYSTORE` holds the absolute keystore path.
+- `INTERLEAF_KEY_ALIAS` identifies the upload key.
+- `INTERLEAF_STORE_PASSWORD` and `INTERLEAF_KEY_PASSWORD` unlock the store and key.
+
+A partial configuration stops Gradle. Verify the signing certificate against the intended distribution identity before uploading. Increment versionCode for subsequent releases. The debug app uses the same application ID. Test a differently signed build on a separate device or profile with no conflicting installation. Export a library backup before removing any installation.
+
+The accessibility suite uses axe-core in isolated Chrome, checks narrow and tablet layouts, then seeds a temporary 3,000-record library. It checks the 48-book batch size and filtering beyond the first batch. Timing is diagnostic and depends on the host. Before distribution, manually check TalkBack focus, large text, Android notification delivery, offline imports, backup round trips and upgrades on multiple Android versions.
+
+### Compatibility checks
+
+Run `npm.cmd run test:compatibility` after building the web bundle. The test covers Settings, all four tabs, the calendar and opening a sample book in six independent mobile Chrome contexts. It checks horizontal overflow and uncaught page errors. The 320×568, 412×915 and 768×1024 layouts use English. The 360×800, 740×360 and 1280×800 layouts use Arabic with the dark theme.
+
+These are simulated viewports. Android WebView, notification delivery, adaptive launcher icons and screen reader behavior still need native checks. Physical testing so far covers the Galaxy A52s on Android 14 with a 1.1 font scale.
+
+In Android Settings within Interleaf, Test notification schedules one preview without changing the daily schedule. Android may delay the preview. On the A52s, the OS posted the preview and the test restored the prior permissions afterward. TalkBack was bound with Interleaf foregrounded, but speech and focus order still require manual verification.

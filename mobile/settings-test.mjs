@@ -1,0 +1,61 @@
+import { preview } from 'vite'
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const server = await preview({ preview: { host: '127.0.0.1' } })
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await browser.newPage({
+    viewport: { width: 340, height: 760 },
+    isMobile: true,
+    hasTouch: true
+  })
+  page.setDefaultTimeout(4000)
+  const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+  const snap = async (name) => {
+    await page.screenshot({ path: 'dist/' + name + '.png' })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name)
+  }
+  await page.goto(server.resolvedUrls.local[0])
+  await page.locator('.hero').waitFor()
+  await snap('start')
+  await tap('Dismiss guide')
+  await tap('Settings')
+  await page.getByText(/Imported EPUBs/).waitFor()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.waitForSelector('html[data-mode=dark]')
+  await tap('Dark')
+  await tap('Indigo')
+  await snap('preferences')
+  await page.locator('select').selectOption('ar')
+  await page.waitForSelector('html[dir=rtl]')
+  await snap('arabic')
+  await page.locator('select').selectOption('en')
+  for (const name of ['Online lookups', 'Daily activity', 'Track reading time'])
+    await page.getByRole('switch', { name }).tap()
+  await page
+    .locator('.font-file')
+    .setInputFiles('node_modules/@fontsource/lora/files/lora-latin-500-normal.woff2')
+  await page.getByText(/lora-latin/).waitFor()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.reload()
+  await page.waitForSelector('html[data-mode=dark][data-accent=Indigo] .hero')
+  assert.equal(await page.locator('.guide,.activity').count(), 0)
+  await snap('dark-home')
+  await tap('Library')
+  await snap('dark-library')
+  await tap('Discover')
+  await page.getByText(/Online lookups are off/).waitFor()
+  assert.equal(await page.locator('.search-field').count(), 0)
+  await tap('Settings')
+  await tap('Show getting started guide')
+  await tap('Next')
+  await tap('Next')
+  await tap('Done')
+  await page.locator('.hero').tap()
+  await tap('Reading style')
+  assert.equal(await page.getByLabel('Typeface').inputValue(), 'UserFont')
+  console.log('PASS guide, system theme, preferences, Arabic layout, privacy and custom font')
+} finally {
+  await browser.close()
+  server.httpServer.close()
+}

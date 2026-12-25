@@ -1,0 +1,68 @@
+import { preview } from 'vite'
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const server = await preview({ preview: { host: '127.0.0.1' } })
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  for (const [width, height, scale, lang] of [
+    [320, 568, 2, 'en'],
+    [360, 800, 3, 'ar'],
+    [412, 915, 2.625, 'en'],
+    [740, 360, 2, 'ar'],
+    [768, 1024, 2, 'en'],
+    [1280, 800, 1.5, 'ar']
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: scale,
+      colorScheme: lang === 'ar' ? 'dark' : 'light'
+    })
+    page.setDefaultTimeout(4000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(server.resolvedUrls.local[0])
+    await page.locator('.hero').waitFor()
+    const check = async (screen) => {
+      const overflow = await page.evaluate(() =>
+        Math.max(
+          document.documentElement.scrollWidth - innerWidth,
+          ...Array.from(
+            document.querySelectorAll('dialog[open]'),
+            (el) => el.scrollWidth - el.clientWidth
+          )
+        )
+      )
+      assert.ok(overflow <= 1, screen + ' overflow ' + overflow + ' at ' + width + ' ' + lang)
+    }
+    await page.locator('.preferences-trigger').tap()
+    await page.locator('select').selectOption(lang)
+    await check('settings')
+    await page.locator('header button').first().tap()
+    for (const i of [1, 2, 3, 0]) {
+      await page.locator('.dock button').nth(i).tap()
+      await page
+        .locator('.dock button')
+        .nth(i)
+        .evaluate((el) => {
+          if (el.getAttribute('aria-current') !== 'page') throw Error('Tab did not activate')
+        })
+      await check('tab ' + i)
+    }
+    await page.locator('.activity button').first().tap()
+    await page.locator('.report-link').tap()
+    await page.locator('.calendar').waitFor()
+    await check('calendar')
+    await page.locator('.close').tap()
+    await page.locator('.hero').tap()
+    await page.locator('article footer button:enabled').first().waitFor()
+    await check('reader')
+    assert.deepEqual(errors, [])
+    console.log('PASS', width, height, lang)
+    await page.close()
+  }
+} finally {
+  await browser.close()
+  server.httpServer.close()
+}

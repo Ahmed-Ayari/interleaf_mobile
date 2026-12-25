@@ -1,3 +1,10 @@
+import { useReadingTime } from './readingTime'
+import { Settings2 } from 'lucide-react'
+import { Directory, Filesystem } from '@capacitor/filesystem'
+import { Settings, Guide } from './Settings'
+import { prefs, usePreferences, getFont, change, t } from './preferences'
+import '@fontsource/noto-sans-arabic/arabic-400.css'
+import { SearchField } from './SearchField'
 import { BookEditor, Notes, stateOf, Sheet } from './organize'
 import {
   readNative,
@@ -14,7 +21,7 @@ import literata from '@fontsource/literata/files/literata-latin-400-normal.woff2
 import atkinson from '@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2?url'
 import { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { App as Android } from '@capacitor/app'
-import { Activity, Discover, useReadingTime } from './features'
+import { Activity, Discover, Similar } from './features'
 import { Overlayer } from 'foliate-js/overlayer.js'
 import { Compass, Star } from 'lucide-react'
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
@@ -30,7 +37,6 @@ import {
   ChevronRight,
   Leaf,
   Plus,
-  Search,
   X,
   LibraryBig
 } from 'lucide-react'
@@ -42,6 +48,7 @@ import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-600.css'
 import { connectTurns, preferredSpeed, speeds, type Speed } from './turn'
 import './style.css'
+import './personal.css'
 
 export type Place = {
   color?: string
@@ -145,11 +152,11 @@ function Cover({ book: b }: { book: Book }) {
   if (b.cover)
     return (
       <div className="cover">
-        <img src={b.cover} alt="" />
+        <img loading="lazy" decoding="async" src={b.cover} alt="" />
       </div>
     )
   return (
-    <div className={'cover tone' + (Number(b.id) % 3 || 0)}>
+    <div aria-hidden="true" className={'cover tone' + (Number(b.id) % 3 || 0)}>
       <strong>{b.title}</strong>
       <svg viewBox="0 0 120 110" aria-hidden="true">
         {b.id === '1' ? (
@@ -189,7 +196,7 @@ function Cover({ book: b }: { book: Book }) {
           </>
         )}
       </svg>
-      <small>{b.id.length === 1 ? 'SHORT READ' : 'EPUB'}</small>
+      <small>{b.manual ? t('Record', 'سجل') : b.id.length === 1 ? t('SHORT READ') : 'EPUB'}</small>
     </div>
   )
 }
@@ -227,7 +234,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   const [error, setError] = useState(false),
     [size, font] = useState(Number(localStorage.getItem('size')) || 19),
     [progress, setProgress] = useState<number>()
-  useReadingTime(progress !== undefined && !editing && !error)
+  const fontURL = useRef('')
+  useReadingTime(prefs().tracking && progress !== undefined && !editing && !error)
   const [selection, pick] = useState<{ text: string; cfi: string; doc: Document }>()
   const [speed, setSpeed] = useState(preferredSpeed)
   const styleDialog = useRef<HTMLDialogElement>(null)
@@ -241,7 +249,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   function style(v: ReturnType<typeof viewElement>, s: number, dark = night) {
     v.renderer.setAttribute('gap', margin * 2 + '%')
     v.renderer.setStyles?.(
-      `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
+      (fontURL.current ? `@font-face{font-family:UserFont;src:url("${fontURL.current}")}` : '') +
+        `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
         s +
         `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${dark ? '#ede7d7' : '#242f28'}!important;background:${dark ? '#192720' : paper === 'Sepia' ? '#f3e2c1' : paper === 'White' ? '#ffffff' : '#faf7ee'}!important}`
     )
@@ -265,6 +274,11 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             ? await readNative(book.id)
             : await (await db).get('files', book.id)
       if (stopped) return
+      if (prefs().font) {
+        const font = await getFont().catch(() => null)
+        if (stopped) return
+        if (font) fontURL.current = URL.createObjectURL(font)
+      }
       await v.open(file)
       if (stopped) {
         closeFoliateView(v)
@@ -343,6 +357,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     })
     return () => {
       stopped = true
+      if (fontURL.current) URL.revokeObjectURL(fontURL.current)
       disconnect?.()
       if (v.book) closeFoliateView(v)
       else v.remove()
@@ -377,20 +392,22 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               }}
             />
           ))}
-          <a
-            className="define"
-            target="_blank"
-            rel="noreferrer"
-            href={
-              'https://en.wiktionary.org/wiki/' +
-              encodeURIComponent(selection.text.trim().slice(0, 90))
-            }
-            aria-label="Look up on Wiktionary"
-          >
-            Define
-          </a>
+          {prefs().online && (
+            <a
+              className="define"
+              target="_blank"
+              rel="noreferrer"
+              href={
+                'https://en.wiktionary.org/wiki/' +
+                encodeURIComponent(selection.text.trim().slice(0, 90))
+              }
+              aria-label={t('Look up on Wiktionary')}
+            >
+              {t('Define')}
+            </a>
+          )}
           <button
-            aria-label="Cancel highlight"
+            aria-label={t('Cancel highlight')}
             onClick={() => {
               selection.doc.getSelection()?.removeAllRanges()
               pick(undefined)
@@ -415,11 +432,11 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           }}
         >
           <button type="button" onClick={() => styleDialog.current?.close()}>
-            Done
+            {t('Done')}
           </button>
-          <h2 id="style-heading">Reading style</h2>
+          <h2 id="style-heading">{t('Reading style')}</h2>
           <fieldset>
-            <legend>Page turn</legend>
+            <legend>{t('Page turn')}</legend>
             <div className="speed">
               {(Object.keys(speeds) as Speed[]).map((name) => (
                 <button
@@ -432,16 +449,16 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                     window.dispatchEvent(new Event('interleaf-speed'))
                   }}
                 >
-                  {name}
+                  {t(name)}
                 </button>
               ))}
             </div>
             <small className="motion-note">
-              Animations are off while reduced motion is enabled.
+              {t('Animations are off while reduced motion is enabled.')}
             </small>
           </fieldset>
           <label>
-            Paper
+            {t('Paper')}
             <select
               value={paper}
               onChange={(e) => {
@@ -459,7 +476,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           {native && (
             <>
               <label>
-                Keep screen awake
+                {t('Keep screen awake')}
                 <input
                   type="checkbox"
                   checked={awake}
@@ -470,7 +487,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                 />
               </label>
               <label>
-                Lock orientation
+                {t('Lock orientation')}
                 <input
                   type="checkbox"
                   checked={locked}
@@ -483,7 +500,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             </>
           )}
           <label>
-            Typeface
+            {t('Typeface')}
             <select
               value={family}
               onChange={(e) => {
@@ -491,8 +508,17 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                 localStorage.setItem('family', e.target.value)
               }}
             >
-              {['serif', 'sans-serif', 'monospace', 'Literata', 'Atkinson'].map((f) => (
-                <option key={f}>{f}</option>
+              {[
+                'serif',
+                'sans-serif',
+                'monospace',
+                'Literata',
+                'Atkinson',
+                ...(prefs().font ? ['UserFont'] : [])
+              ].map((f) => (
+                <option key={f} value={f}>
+                  {f === 'UserFont' ? prefs().font : t(f)}
+                </option>
               ))}
             </select>
           </label>
@@ -541,34 +567,34 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             refresh(count + 1)
           }}
         >
-          <h2>Save this page</h2>
+          <h2>{t('Save this page')}</h2>
           <textarea
             autoFocus
-            placeholder="Add a thought (optional)"
+            placeholder={t('Add a thought (optional)')}
             value={draft}
             onChange={(e) => write(e.target.value)}
           />
           <div>
             <button type="button" onClick={() => edit(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
-            <button className="add">Save to journal</button>
+            <button className="add">{t('Save to journal')}</button>
           </div>
         </form>
       )}
       {hidden && (
         <button className="show-controls" onClick={() => hide(false)}>
-          Show reading controls
+          {t('Show reading controls')}
         </button>
       )}
       <header inert={hidden}>
-        <button aria-label="Back to library" onClick={exit}>
+        <button aria-label={t('Back to library')} onClick={exit}>
           <ArrowLeft />
         </button>
         <span>{book.title}</span>
         <ReaderTools reader={view.current} location={position} />
         <button
-          aria-label="Save page"
+          aria-label={t('Save page')}
           disabled={progress === undefined}
           onClick={() => edit(current.current)}
         >
@@ -576,7 +602,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           {count > 0 && <sup>{count}</sup>}
         </button>
         <button
-          aria-label="Night mode"
+          aria-label={t('Night mode')}
           aria-pressed={night}
           onClick={() => {
             toggle(!night)
@@ -586,17 +612,17 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         >
           {night ? <Sun size={19} /> : <Moon size={19} />}
         </button>
-        <button aria-label="Reading style" onClick={() => settings(true)}>
-          Aa
+        <button aria-label={t('Reading style')} onClick={() => settings(true)}>
+          {t('Aa')}
         </button>
       </header>
-      {error && <p role="alert">Couldn’t open this book. Try a DRM-free EPUB.</p>}
+      {error && <p role="alert">{t('Couldn’t open this book. Try a DRM-free EPUB.')}</p>}
       <div ref={host} className="pages" onClick={() => hide((old) => !old)} />
       <footer inert={hidden}>
         <input
           className="seek"
           type="range"
-          aria-label="Reading position"
+          aria-label={t('Reading position')}
           min="0"
           max="1000"
           disabled={progress === undefined}
@@ -616,12 +642,12 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         />
         <button
           disabled={progress === undefined}
-          aria-label="Previous page"
+          aria-label={t('Previous page')}
           onClick={() => view.current?.prev()}
         >
           <ChevronLeft />
         </button>
-        <output aria-label="Reading progress">
+        <output aria-label={t('Reading progress')}>
           {progress === undefined
             ? error
               ? 'Unavailable'
@@ -630,7 +656,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         </output>
         <button
           disabled={progress === undefined}
-          aria-label="Next page"
+          aria-label={t('Next page')}
           onClick={() => view.current?.next()}
         >
           <ChevronRight />
@@ -641,6 +667,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
 }
 
 function App() {
+  const p = usePreferences(),
+    [preferences, configure] = useState(false)
   const [books, set] = useState<Book[]>([]),
     [active, open] = useState<Book>(),
     [query, search] = useState(''),
@@ -658,6 +686,8 @@ function App() {
   const [detail, show] = useState<string>()
   const selected = books.find((b) => b.id === detail)
   const [tab, go] = useState('Home')
+  const [limit, showMore] = useState(48)
+  useEffect(() => showMore(48), [query, filter, shelf, order])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
@@ -668,6 +698,7 @@ function App() {
       }
       const cancel = document.querySelector<HTMLButtonElement>('.sheet button[type="button"]')
       if (cancel) cancel.click()
+      else if (preferences) configure(false)
       else if (active) open(undefined)
       else if (detail) show(undefined)
       else if (query) search('')
@@ -677,7 +708,7 @@ function App() {
     return () => {
       void listener.then((l) => l.remove())
     }
-  }, [active, tab, query, detail])
+  }, [preferences, active, tab, query, detail])
   const picker = useRef<HTMLInputElement>(null)
   const latestAdd = useRef(add)
   latestAdd.current = add
@@ -816,6 +847,9 @@ function App() {
       .then(() => loaded(true))
       .catch(() => warn('Local storage unavailable.'))
   }, [])
+  useEffect(() => {
+    if (shelf && !books.some((b) => b.shelf === shelf)) selectShelf('')
+  }, [books, shelf])
   function save(b: Book) {
     set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
     persist(b).catch(() => warn('Could not save changes. Check device storage.'))
@@ -867,6 +901,44 @@ function App() {
   }
   if (active)
     return <Reader key={active.id} book={active} save={save} exit={() => open(undefined)} />
+  if (preferences)
+    return (
+      <Settings
+        p={p}
+        close={() => configure(false)}
+        inspect={async () => {
+          const d = await db
+          const imported = books.filter((b) => !b.manual && b.id.length > 1)
+          let total = 0
+          for (const b of imported)
+            total += b.onDisk
+              ? (
+                  await Filesystem.stat({
+                    path: 'epubs/' + b.id + '.epub',
+                    directory: Directory.Data
+                  })
+                ).size
+              : (await d.get('files', b.id))?.size || 0
+          return {
+            books: total,
+            count: imported.length,
+            recovery: (await d.get('files', 'recovery'))?.size || 0
+          }
+        }}
+        backup={() => {
+          configure(false)
+          go('Library')
+          report('')
+          manage(true)
+        }}
+        guide={() => {
+          change({ guide: true })
+          search('')
+          go('Home')
+          configure(false)
+        }}
+      />
+    )
   if (selected)
     return (
       <main className="detail">
@@ -884,12 +956,12 @@ function App() {
         )}
         {error && <p role="alert">{error}</p>}
         <header>
-          <button aria-label="Back" onClick={() => show(undefined)}>
+          <button aria-label={t('Back')} onClick={() => show(undefined)}>
             <ArrowLeft />
           </button>
-          Book details
+          {t('Book details')}
           <button
-            aria-label="Favorite"
+            aria-label={t('Favorite')}
             onClick={() => save({ ...selected, marked: !selected.marked })}
           >
             <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
@@ -899,14 +971,15 @@ function App() {
         <h2>{selected.title}</h2>
         <span>{selected.author}</span>
         <button className="edit-book" onClick={() => editor(true)}>
-          Edit book · {stateOf(selected)}
+          {t('Edit book')} · {t(stateOf(selected))}
           {selected.shelf ? ' · ' + selected.shelf : ''}
         </button>
         <div className="stars">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
               key={n}
-              aria-label={n + ' stars'}
+              aria-pressed={selected.rating === n}
+              aria-label={n + t(n === 1 ? ' star' : ' stars', ' نجوم')}
               onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
             >
               <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
@@ -917,12 +990,13 @@ function App() {
           <button className="add" onClick={() => open(selected)}>
             <BookOpen size={19} />
             {selected.cfi
-              ? 'Resume · ' + Math.round((selected.fraction || 0) * 100) + '%'
-              : 'Start reading'}
+              ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
+              : t('Start reading')}
           </button>
         )}
-        <h3>From your journal</h3>
+        <h3>{t('From your journal')}</h3>
         <Notes books={[selected]} save={save} open={open} detail />
+        <Similar books={books} book={selected} show={show} />
       </main>
     )
   const latest = books.find((b) => b.cfi && !b.manual) || books.find((b) => !b.manual)
@@ -942,7 +1016,7 @@ function App() {
               [b.title, b.author, b.isbn, b.shelf]
                 .join(' ')
                 .toLowerCase()
-                .includes(query.toLowerCase())
+                .includes(query.trim().toLowerCase())
           )
           .sort((a, b) =>
             order === 'Title'
@@ -974,13 +1048,13 @@ function App() {
           </p>
           <div className="actions">
             <button disabled={busy} className="add" onClick={() => transfer()}>
-              Create backup
+              {t('Create backup')}
             </button>
             <label>
-              Restore
+              {t('Restore')}
               <input
                 hidden
-                aria-label="Restore file"
+                aria-label={t('Restore file')}
                 disabled={busy}
                 type="file"
                 accept=".interleaf"
@@ -1013,11 +1087,18 @@ function App() {
       <header>
         <h1>
           <Leaf />
-          Interleaf
+          {t('Interleaf')}
         </h1>
+        <button
+          className="preferences-trigger"
+          aria-label={t('Settings')}
+          onClick={() => configure(true)}
+        >
+          <Settings2 size={21} />
+        </button>
         <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
           <Plus size={18} />
-          {busy ? 'Adding…' : 'Import'}
+          {t(busy ? 'Adding…' : 'Import')}
         </button>
         <input
           hidden
@@ -1033,18 +1114,25 @@ function App() {
       </header>
       {error && <p role="alert">{error}</p>}
       {tab === 'Discover' ? (
-        <Discover books={books} show={show} />
+        <Discover
+          books={books}
+          show={show}
+          add={async (b) => {
+            await persist(b)
+            set((old) => [b, ...old])
+          }}
+        />
       ) : tab === 'Journal' ? (
         <>
           <Notes books={books} save={save} open={open} />
         </>
       ) : (
         <>
-          {tab === 'Home' && latest && !query && (
+          {tab === 'Home' && p.featured && latest && !query && (
             <button className="hero" onClick={() => open(latest)}>
               <Cover book={latest} />
               <div>
-                <small>{latest.cfi ? 'CONTINUE READING' : 'FEATURED READ'}</small>
+                <small>{t(latest.cfi ? 'CONTINUE READING' : 'FEATURED READ')}</small>
                 <h2>{latest.title}</h2>
                 <span>
                   {latest.author}
@@ -1052,108 +1140,156 @@ function App() {
                 </span>
                 {latest.cfi && <progress max={1} value={latest.fraction || 0} />}
                 <b>
-                  {latest.cfi ? 'Resume' : 'Start reading'} <ArrowRight size={17} />
+                  {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
                 </b>
               </div>
             </button>
           )}
-          {tab === 'Home' && <Activity />}
-          <div className="heading">
-            <h2>{tab === 'Home' ? 'On your shelf' : 'My library'}</h2>
-            {tab === 'Home' && (
-              <button onClick={() => go('Library')}>
-                View all <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-          {tab === 'Library' && (
+          {tab === 'Home' && p.activity && <Activity />}
+          {tab === 'Home' && p.guide && (
+            <Guide
+              close={() => change({ guide: false })}
+              importBook={() => picker.current?.click()}
+            />
+          )}
+          {tab === 'Home' && !p.guide && !p.featured && !p.activity && !p.shelf && (
+            <button onClick={() => configure(true)}>{t('Customize home', 'تخصيص الرئيسية')}</button>
+          )}
+          {(tab !== 'Home' || p.shelf) && (
             <>
-              <label>
-                <Search size={19} />
-                <input
-                  placeholder="Search by title or author"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                {query && (
-                  <button aria-label="Clear" onClick={() => search('')}>
-                    <X />
+              <div className="heading">
+                <h2>{t(tab === 'Home' ? 'On your shelf' : 'My library')}</h2>
+                {tab === 'Home' && (
+                  <button onClick={() => go('Library')}>
+                    {t('View all')} <ChevronRight size={16} />
                   </button>
                 )}
-              </label>
-              <nav>
-                {['All', 'Reading', 'Saved', 'Imported', 'Want to read', 'Finished', 'Dropped'].map(
-                  (f) => (
-                    <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
-                      {f}
+              </div>
+              {tab === 'Library' && (
+                <>
+                  <SearchField
+                    label="Search library"
+                    placeholder={t('Search by title or author')}
+                    value={query}
+                    onChange={search}
+                  />
+                  <nav aria-label={t('Filter books')}>
+                    {[
+                      'All',
+                      'Reading',
+                      'Saved',
+                      'Imported',
+                      'Want to read',
+                      'Finished',
+                      'Dropped'
+                    ].map((f) => (
+                      <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
+                        {t(f)}
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="actions library-actions">
+                    <button onClick={() => editor(true)}>{t('Add manually')}</button>
+                    <button
+                      onClick={() => {
+                        report('')
+                        manage(true)
+                      }}
+                    >
+                      {t('Backup')}
                     </button>
-                  )
-                )}
-              </nav>
-              <div className="actions library-actions">
-                <button onClick={() => editor(true)}>Add manually</button>
-                <button
-                  onClick={() => {
-                    report('')
-                    manage(true)
-                  }}
-                >
-                  Backup
+                  </div>
+                  <div className="actions filters">
+                    <select
+                      aria-label={t('Shelf')}
+                      value={shelf}
+                      onChange={(e) => selectShelf(e.target.value)}
+                    >
+                      <option value="">{t('All shelves')}</option>
+                      {shelves.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label={t('Sort')}
+                      value={order}
+                      onChange={(e) => sort(e.target.value)}
+                    >
+                      {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
+                        <option key={x} value={x}>
+                          {t(x)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+              <section>
+                {shown.slice(0, tab === 'Home' ? 6 : limit).map((b) => (
+                  <div key={b.id} className="item">
+                    <button onClick={() => show(b.id)}>
+                      <Cover book={b} />
+                      <strong>{b.title}</strong>
+                      <span>{b.author}</span>
+                    </button>
+                    <button
+                      className="mark"
+                      aria-label={t('Save', 'حفظ') + ' ' + b.title}
+                      aria-pressed={!!b.marked}
+                      onClick={() => save({ ...b, marked: !b.marked })}
+                    >
+                      <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
+                ))}
+              </section>
+              {tab === 'Library' && shown.length > limit && (
+                <button className="collect" onClick={() => showMore((n) => n + 48)}>
+                  {t('Show more books', 'عرض المزيد من الكتب')} · {limit} / {shown.length}
                 </button>
-              </div>
-              <div className="actions filters">
-                <select
-                  aria-label="Shelf"
-                  value={shelf}
-                  onChange={(e) => selectShelf(e.target.value)}
-                >
-                  <option value="">All shelves</option>
-                  {shelves.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <select aria-label="Sort" value={order} onChange={(e) => sort(e.target.value)}>
-                  {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </div>
+              )}
+              {ready && !shown.length && (
+                <div className="empty-library">
+                  <LibraryBig aria-hidden />
+                  <p role="status">
+                    {t(
+                      query.trim()
+                        ? 'No matching books.'
+                        : shelf
+                          ? 'No matching books on this shelf.'
+                          : filter === 'Saved'
+                            ? 'Tap a bookmark to save a book.'
+                            : filter === 'Reading'
+                              ? 'Open a book to start reading.'
+                              : filter === 'Imported'
+                                ? 'Import an EPUB to add it here.'
+                                : filter !== 'All'
+                                  ? t('No books marked “', 'لا توجد كتب بحالة «') +
+                                    t(filter) +
+                                    t('”.', '».')
+                                  : 'Add a book to get started.'
+                    )}
+                  </p>
+                  {tab === 'Library' && (filter !== 'All' || shelf || query) && (
+                    <button
+                      onClick={() => {
+                        selectShelf('')
+                        choose('All')
+                        search('')
+                      }}
+                    >
+                      {t('Reset filters')}
+                    </button>
+                  )}
+                </div>
+              )}
             </>
-          )}
-          <section>
-            {(tab === 'Home' ? shown.slice(0, 6) : shown).map((b) => (
-              <div key={b.id} className="item">
-                <button onClick={() => show(b.id)}>
-                  <Cover book={b} />
-                  <strong>{b.title}</strong>
-                  <span>{b.author}</span>
-                </button>
-                <button
-                  className="mark"
-                  aria-label={'Save ' + b.title}
-                  aria-pressed={!!b.marked}
-                  onClick={() => save({ ...b, marked: !b.marked })}
-                >
-                  <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
-                </button>
-              </div>
-            ))}
-          </section>
-          {!shown.length && (
-            <p>
-              <LibraryBig />{' '}
-              {query
-                ? 'No matching books.'
-                : filter === 'Saved'
-                  ? 'Tap a bookmark to save a book.'
-                  : filter === 'Reading'
-                    ? 'Open a book to start reading.'
-                    : 'Import an EPUB to add it here.'}
-            </p>
           )}
         </>
       )}
-      <nav className="dock" aria-label="Main">
+      <nav className="dock" aria-label={t('Main')}>
         {(
           [
             ['Home', House],
@@ -1167,13 +1303,14 @@ function App() {
             aria-current={tab === name ? 'page' : undefined}
             onClick={() => {
               go(name)
+              selectShelf('')
               search('')
               choose('All')
               window.scrollTo(0, 0)
             }}
           >
             <Icon size={21} />
-            {name}
+            {t(name)}
           </button>
         ))}
       </nav>

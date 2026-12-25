@@ -1,0 +1,456 @@
+:root {
+  --ink: #203b31;
+  --sub: #55675e;
+  --paper: #faf8f1;
+  --panel: #fffef9;
+  --line: #deded3;
+  --brand: #215541;
+  --accent: var(--brand);
+  --wash: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+[data-accent='Clay'] {
+  --brand: #934630;
+}
+[data-accent='Indigo'] {
+  --brand: #484897;
+}
+[data-accent='Berry'] {
+  --brand: #873662;
+}
+[data-mode='dark'] {
+  --ink: #f3f1e8;
+  --sub: #c0c9c4;
+  --paper: #131b19;
+  --panel: #1f2a27;
+  --line: #3b4944;
+  --accent: color-mix(in srgb, var(--brand) 38%, white);
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+main {
+  color-scheme: light;
+  accent-color: var(--accent);
+}
+[data-mode='dark'] main {
+  color-scheme: dark;
+}
+main .hero {
+  background: radial-gradient(
+    ellipse at 0% 100%,
+    color-mix(in srgb, var(--brand), white 28%),
+    var(--brand) 60%,
+    color-mix(in srgb, var(--brand), black 27%)
+  );
+  text-align: start;
+}
+main .hero b {
+  background: #fff9e8;
+  color: var(--brand);
+}
+main .add,
+main nav:not(.dock) button[aria-pressed='true'],
+main .search-action:enabled {
+  background: var(--brand);
+  color: white;
+}
+main .dock,
+main dialog,
+main .search-field,
+main .fields input,
+main .fields select,
+main .filters select,
+main textarea,
+main .activityMore select,
+main .actions button:not(.add),
+main .actions label {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+main .dock button,
+main .activity span,
+main .days,
+main .entry span,
+main .catalogue-hint,
+main .catalogue-result div,
+main .search-field input::placeholder,
+main .fields input::placeholder {
+  color: var(--sub);
+}
+main .dock button[aria-current],
+main .heading button,
+main .days strong,
+main h1 svg,
+main .edit-book,
+main .activity button > svg,
+main .search-field > svg {
+  color: var(--accent);
+}
+main .dock button[aria-current] svg,
+main .edit-book {
+  background: var(--wash);
+}
+main .activity,
+main .entry,
+main .catalogue-result {
+  border-color: var(--line);
+  text-align: start;
+}
+main .activity button {
+  text-align: start;
+}
+main .week i {
+  background: color-mix(in srgb, var(--accent) 50%, var(--panel));
+}
+main .week i:last-child {
+  background: var(--accent);
+}
+.preferences-trigger {
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--accent);
+}
+main > header {
+  gap: 6px;
+}
+.preferences header {
+  justify-content: flex-start;
+}
+.pref-group,
+.guide {
+  display: block;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.pref-group h3,
+.guide small,
+.prefs-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.pref-group h3 {
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pref-group h3 svg {
+  width: 19px;
+}
+.preferences .pref-line,
+.guide > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 5px 0;
+  min-height: 51px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  border-radius: 0;
+}
+.pref-line + .pref-line {
+  border-top: 1px solid var(--line);
+}
+.pref-line bdi {
+  overflow-wrap: anywhere;
+}
+.pref-line select,
+.pref-line input[type='time'],
+.pref-line span {
+  margin: 0;
+  color: var(--accent);
+  background: var(--wash);
+  padding: 9px;
+  border-radius: 12px;
+  max-width: 55%;
+}
+.pref-line input[role='switch'] {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 30px;
+  background: var(--sub);
+  margin: 0;
+  padding: 4px;
+}
+.pref-line input[role='switch']:before {
+  content: '';
+  display: block;
+  background: white;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.pref-line input:checked {
+  background: var(--brand);
+  outline: 1px solid var(--accent);
+}
+.pref-line input:checked:before {
+  margin-inline-start: auto;
+}
+.pref-line input:disabled {
+  opacity: 0.5;
+}
+.mode-picker,
+.swatches,
+.swatches i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mode-picker {
+  padding: 4px;
+  background: var(--wash);
+  border-radius: 15px;
+  margin-bottom: 8px;
+}
+.mode-picker button {
+  flex: 1;
+  gap: 4px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.mode-picker button[aria-pressed='true'],
+.guide button:last-child:not(.dismiss) {
+  color: white;
+  background: var(--brand);
+}
+.swatches i {
+  background: #215541;
+  color: white;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+}
+[data-color='Clay'] i {
+  background: #934630;
+}
+[data-color='Indigo'] i {
+  background: #484897;
+}
+[data-color='Berry'] i {
+  background: #873662;
+}
+.swatches [aria-pressed='true'] i {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.font-file {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+.pref-line:has(.font-file:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.pref-group p,
+.guide p,
+.prefs-end {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sub);
+  margin: 6px 0;
+}
+.prefs-end {
+  justify-content: center;
+  padding: 16px;
+}
+.guide {
+  position: relative;
+  background: var(--wash);
+  padding-bottom: 8px;
+}
+.guide .dismiss {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 5px;
+}
+.guide h2 {
+  font-size: 21px;
+}
+.guide button:last-child {
+  border-radius: 24px;
+  padding-inline: 16px;
+}
+[dir='rtl'] main {
+  font-family: 'Noto Sans Arabic', sans-serif;
+}
+[dir='rtl'] main :is(h1, h2, h3, small) {
+  letter-spacing: 0;
+  font-family: inherit;
+}
+[dir='rtl'] main :is(.lucide-chevron-right, .lucide-arrow-right, .lucide-arrow-left) {
+  transform: scaleX(-1);
+}
+[dir='rtl'] main select {
+  margin-left: 0;
+}
+article {
+  direction: ltr;
+  color: #203b31;
+}
+@media (max-width: 370px) {
+  main header h1 {
+    font-size: 22px;
+  }
+  .pref-group {
+    padding: 12px;
+  }
+  .mode-picker svg {
+    display: none;
+  }
+  .swatches button {
+    min-width: 38px;
+  }
+}
+main .item span,
+main .entry time,
+main p,
+main .empty-library p,
+main .fields > label,
+main .activityMore label {
+  color: var(--sub);
+}
+main .search-field,
+main .tools {
+  --field-ink: var(--ink);
+  --field-bg: var(--panel);
+}
+main nav:not(.dock) button {
+  border-color: var(--line);
+}
+main .empty-library button {
+  color: var(--accent);
+}
+[data-mode='dark'] main .actions .danger {
+  color: #ffad9a;
+}
+[data-mode='dark'] main .stars {
+  color: #ffd68a;
+}
+[dir='rtl'] article dialog {
+  direction: rtl;
+}
+main .collect,
+main .report-link {
+  border-radius: 22px;
+  color: var(--accent);
+  background: var(--wash);
+  padding: 10px 16px;
+  margin-top: 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+main .record-hint {
+  margin: 10px 0;
+  font-size: 14px;
+}
+main .month-nav,
+main .report-summary {
+  align-items: center;
+  margin: 8px 0;
+}
+main .month-nav {
+  background: var(--wash);
+  border-radius: 16px;
+}
+.month-nav button:disabled {
+  opacity: 0.32;
+}
+.report-summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+.sheet .calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+  margin-top: 16px;
+}
+.calendar small {
+  color: var(--sub);
+  padding-bottom: 6px;
+}
+.calendar button {
+  min-width: 0;
+  min-height: 40px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.calendar button:disabled {
+  opacity: 0.34;
+}
+.calendar [data-level='read'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.calendar [data-level='goal'] {
+  background: var(--brand);
+  color: white;
+}
+.calendar button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.calendar [data-level='goal'][aria-pressed='true'] {
+  box-shadow: inset 0 0 0 4px var(--panel);
+}
+.tools .annual {
+  background: var(--wash);
+  color: var(--ink);
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.annual select {
+  margin: 0;
+}
+.annual-progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+[dir='rtl'] .month-nav .lucide-chevron-left {
+  transform: scaleX(-1);
+}
+main .annual-progress {
+  margin: 14px 0 10px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+main .catalogue-result {
+  overflow-wrap: anywhere;
+}
+main .record-hint {
+  line-height: 1.5;
+}
+main .catalogue-hint + p:empty {
+  display: none;
+}
+main button:active:not(:disabled),
+main .actions label:active {
+  opacity: 1;
+  transform: scale(0.98);
+}
+main .dock button:active:not(:disabled) {
+  box-shadow: none;
+  background: var(--wash);
+  border-radius: 16px;
+  color: var(--accent);
+}

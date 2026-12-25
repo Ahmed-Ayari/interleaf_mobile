@@ -1,0 +1,222 @@
+import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { openDB } from 'idb'
+
+export const defaults = {
+  theme: 'System',
+  accent: 'Forest',
+  language: 'en',
+  featured: true,
+  activity: true,
+  shelf: true,
+  tracking: true,
+  online: true,
+  guide: true,
+  reminder: false,
+  time: '20:00',
+  font: ''
+}
+export type Preferences = typeof defaults
+const key = 'interleaf.preferences.v1'
+let current = { ...defaults }
+try {
+  current = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }
+} catch {
+  /* Invalid preferences should not block access to the library. */
+}
+const listeners = new Set<() => void>()
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+export const prefs = () => current
+export function change(patch: Partial<Preferences>) {
+  const next = { ...current, ...patch }
+  localStorage.setItem(key, JSON.stringify(next))
+  current = next
+  listeners.forEach((fn) => fn())
+}
+export function usePreferences() {
+  const p = useSyncExternalStore(subscribe, prefs)
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    function apply() {
+      const dark = p.theme === 'Dark' || (p.theme === 'System' && media.matches)
+      root.dataset.mode = dark ? 'dark' : 'light'
+      root.dataset.accent = p.accent
+      root.lang = p.language
+      root.dir = p.language === 'ar' ? 'rtl' : 'ltr'
+      if (Capacitor.isNativePlatform())
+        void SystemBars.setStyle({
+          style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light
+        }).catch(() => {})
+    }
+    apply()
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [p.theme, p.accent, p.language])
+  return p
+}
+const fonts = () =>
+  openDB('interleaf-fonts', 1, {
+    upgrade(db) {
+      db.createObjectStore('reader')
+    }
+  })
+export async function getFont(): Promise<File | undefined> {
+  return (await fonts()).get('reader', 'custom')
+}
+export async function setFont(file?: File) {
+  if (file) {
+    if (file.size > 8 * 1024 * 1024 || !/[.](woff2?|otf|ttf)$/i.test(file.name)) throw Error()
+    await new FontFace('UserFont', await file.arrayBuffer()).load()
+    await (await fonts()).put('reader', file, 'custom')
+    localStorage.setItem('family', 'UserFont')
+  } else {
+    await (await fonts()).delete('reader', 'custom')
+    if (localStorage.getItem('family') === 'UserFont') localStorage.removeItem('family')
+  }
+  change({ font: file?.name || '' })
+}
+export function t(en: string, ar?: string) {
+  return current.language === 'ar' ? ar || arabic[en] || en : en
+}
+const arabic: Record<string, string> = {
+  Home: 'الرئيسية',
+  Library: 'المكتبة',
+  Discover: 'استكشف',
+  Journal: 'اليوميات',
+  Import: 'استيراد',
+  Settings: 'الإعدادات',
+  'View all': 'عرض الكل',
+  'On your shelf': 'على رفك',
+  'My library': 'مكتبتي',
+  'Reading journal': 'يوميات القراءة',
+  'Start reading': 'ابدأ القراءة',
+  Resume: 'متابعة',
+  'FEATURED READ': 'قراءة مختارة',
+  'CONTINUE READING': 'تابع القراءة',
+  'SHORT READ': 'قصة قصيرة',
+  'Today’s reading': 'قراءة اليوم',
+  'Last seven days': 'آخر سبعة أيام',
+  'Daily goal': 'الهدف اليومي',
+  minutes: 'دقيقة',
+  All: 'الكل',
+  Reading: 'أقرأ الآن',
+  Saved: 'المحفوظة',
+  Imported: 'المستوردة',
+  'Want to read': 'أريد قراءته',
+  Finished: 'أنهيته',
+  Dropped: 'توقفت',
+  'Add manually': 'إضافة يدوية',
+  Backup: 'نسخ احتياطي',
+  'All shelves': 'كل الرفوف',
+  Recent: 'الأحدث',
+  Title: 'العنوان',
+  Author: 'المؤلف',
+  Rating: 'التقييم',
+  'Search library': 'بحث في المكتبة',
+  'Search by title or author': 'ابحث بالعنوان أو المؤلف',
+  'Search journal': 'بحث في اليوميات',
+  'Search notes, reviews or tags': 'ابحث في الملاحظات والمراجعات والوسوم',
+  'Reset filters': 'مسح عوامل التصفية',
+  'No matching books.': 'لا توجد كتب مطابقة.',
+  'No matching books on this shelf.': 'لا توجد كتب مطابقة على هذا الرف.',
+  'Tap a bookmark to save a book.': 'اضغط على علامة الحفظ لحفظ كتاب.',
+  'Open a book to start reading.': 'افتح كتابًا لبدء القراءة.',
+  'Import an EPUB to add it here.': 'استورد ملف EPUB لإضافته هنا.',
+  'Add a book to get started.': 'أضف كتابًا للبدء.',
+  'Library backup': 'نسخة المكتبة الاحتياطية',
+  'Create backup': 'إنشاء نسخة احتياطية',
+  Restore: 'استعادة',
+  Close: 'إغلاق',
+  Clear: 'مسح',
+  Back: 'رجوع',
+  Done: 'تم',
+  Cancel: 'إلغاء',
+  'Add book': 'إضافة كتاب',
+  'Edit book': 'تعديل الكتاب',
+  'Book details': 'تفاصيل الكتاب',
+  Status: 'الحالة',
+  Shelf: 'الرف',
+  Sort: 'الترتيب',
+  'Choose or create': 'اختر أو أنشئ',
+  'Scan ISBN': 'مسح الباركود',
+  'Change cover': 'تغيير الغلاف',
+  'Delete book': 'حذف الكتاب',
+  'Save book': 'حفظ الكتاب',
+  'From your journal': 'من يومياتك',
+  'Edit review': 'تعديل المراجعة',
+  'Write review': 'كتابة مراجعة',
+  'New note': 'ملاحظة جديدة',
+  'My review': 'مراجعتي',
+  'Save review': 'حفظ المراجعة',
+  'Save entry': 'حفظ',
+  'Share image': 'مشاركة صورة',
+  Delete: 'حذف',
+  Tags: 'الوسوم',
+  Highlight: 'تظليل',
+  Yellow: 'أصفر',
+  Green: 'أخضر',
+  Pink: 'وردي',
+  Note: 'ملاحظة',
+  'Edit highlight': 'تعديل التظليل',
+  'Export .md': 'تصدير .md',
+  'Write here…': 'اكتب هنا…',
+  'e.g. nature, ideas': 'مثال: الطبيعة، أفكار',
+  'Bookmarked page': 'صفحة محفوظة',
+  'No matching journal entries.': 'لا توجد نتائج مطابقة.',
+  'Save passages in the reader or add a note from book details.':
+    'احفظ مقاطع أثناء القراءة أو أضف ملاحظة من تفاصيل الكتاب.',
+  'Unread on your shelf': 'كتب لم تقرأها',
+  'Explore Open Library': 'استكشف المكتبة المفتوحة',
+  'Title or author': 'العنوان أو المؤلف',
+  Search: 'بحث',
+  'Only your search goes to Open Library.': 'يُرسل نص البحث فقط إلى المكتبة المفتوحة.',
+  'No books found.': 'لا توجد كتب.',
+  'Searching…': 'جارٍ البحث…',
+  'Reading style': 'نمط القراءة',
+  'Page turn': 'تقليب الصفحات',
+  Paper: 'ورقي',
+  Swift: 'سريع',
+  Instant: 'فوري',
+  Ivory: 'عاجي',
+  Sepia: 'بني فاتح',
+  White: 'أبيض',
+  Typeface: 'الخط',
+  'Text size': 'حجم النص',
+  'Line height': 'تباعد الأسطر',
+  Margins: 'الهوامش',
+  'Keep screen awake': 'إبقاء الشاشة مضاءة',
+  'Lock orientation': 'تثبيت الاتجاه',
+  'Save this page': 'حفظ الصفحة',
+  'Save to journal': 'حفظ في اليوميات',
+  'Add a thought (optional)': 'أضف فكرة (اختياري)',
+  'In this book': 'في هذا الكتاب',
+  'Search in this book': 'ابحث في هذا الكتاب',
+  Define: 'تعريف',
+  'No matches. Try another phrase.': 'لا نتائج. جرّب عبارة أخرى.',
+  'Contents and search': 'الفهرس والبحث',
+  'Next page': 'الصفحة التالية',
+  'Previous page': 'الصفحة السابقة',
+  'Night mode': 'الوضع الليلي',
+  'Save page': 'حفظ الصفحة',
+  'Back to library': 'عودة للمكتبة',
+  'Reading position': 'موضع القراءة',
+  'Edit entry': 'تعديل',
+  Favorite: 'المفضلة',
+  Find: 'بحث',
+  Bold: 'عريض',
+  Italic: 'مائل',
+  Strike: 'مشطوب',
+  Forest: 'غابة',
+  Clay: 'طيني',
+  Indigo: 'نيلي',
+  Berry: 'توتي',
+  Light: 'فاتح',
+  Dark: 'داكن',
+  System: 'النظام'
+}

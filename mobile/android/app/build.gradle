@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+def signingVars = ['INTERLEAF_KEYSTORE', 'INTERLEAF_STORE_PASSWORD', 'INTERLEAF_KEY_ALIAS', 'INTERLEAF_KEY_PASSWORD']
+def credentials = signingVars.collect { System.getenv(it) }
+def signingReady = credentials.every { it }
+if (!signingReady && credentials.any { it }) {
+    throw new GradleException("Incomplete Interleaf signing environment. See mobile/README.md.")
+}
+
 android {
     namespace = "app.interleaf.reader"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +23,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (signingReady) {
+            upload {
+                storeFile file(credentials[0])
+                storePassword credentials[1]
+                keyAlias credentials[2]
+                keyPassword credentials[3]
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingReady) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

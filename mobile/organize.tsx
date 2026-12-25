@@ -1,3 +1,5 @@
+import { t } from './preferences'
+import { SearchField } from './SearchField'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import { X, Pencil, BookOpen, ChevronRight } from 'lucide-react'
 import { marked } from 'marked'
@@ -22,16 +24,16 @@ export function Sheet({
     ref.current?.showModal()
   }, [])
   return (
-    <dialog ref={ref} className="sheet tools" aria-label={title} onClose={close}>
+    <dialog ref={ref} className="sheet tools" aria-label={t(title)} onClose={close}>
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t('Close')}
         className="close"
         onClick={() => ref.current?.close()}
       >
         <X />
       </button>
-      <h2>{title}</h2>
+      <h2>{t(title)}</h2>
       {children}
     </dialog>
   )
@@ -76,15 +78,15 @@ function Editor({ value, change }: { value: string; change: (s: string) => void 
           ['Italic', '*'],
           ['Strike', '~~']
         ].map(([label, token]) => (
-          <button type="button" key={label} onClick={() => wrap(token)}>
+          <button type="button" key={t(label)} onClick={() => wrap(token)}>
             {label}
           </button>
         ))}
       </div>
       <textarea
         ref={field}
-        aria-label="Writing"
-        placeholder="Write here…"
+        aria-label={t('Writing')}
+        placeholder={t('Write here…')}
         value={value}
         onChange={(e) => change(e.target.value)}
       />
@@ -161,26 +163,28 @@ export function BookEditor({
         }}
       >
         <label>
-          Title
+          {t('Title')}
           <input required value={b.title} onChange={(e) => edit({ ...b, title: e.target.value })} />
         </label>
         <label>
-          Author
+          {t('Author')}
           <input value={b.author} onChange={(e) => edit({ ...b, author: e.target.value })} />
         </label>
         <label>
-          Status
+          {t('Status')}
           <select value={stateOf(b)} onChange={(e) => edit({ ...b, status: e.target.value })}>
             {statuses.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {t(x)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Shelf
+          {t('Shelf')}
           <input
             list="shelf-options"
-            placeholder="Choose or create"
+            placeholder={t('Choose or create')}
             value={b.shelf || ''}
             onChange={(e) => edit({ ...b, shelf: e.target.value })}
           />
@@ -191,12 +195,12 @@ export function BookEditor({
           ))}
         </datalist>
         <label>
-          ISBN
+          {t('ISBN')}
           <input value={b.isbn || ''} onChange={(e) => edit({ ...b, isbn: e.target.value })} />
         </label>
         <div className="actions">
           <label>
-            Scan ISBN
+            {t('Scan ISBN')}
             <input
               hidden
               type="file"
@@ -209,7 +213,7 @@ export function BookEditor({
             />
           </label>
           <label>
-            Change cover
+            {t('Change cover')}
             <input
               hidden
               type="file"
@@ -232,11 +236,11 @@ export function BookEditor({
                   remove(book)
               }}
             >
-              Delete book
+              {t('Delete book')}
             </button>
           )}
           <button className="add" disabled={busy || !b.title.trim()}>
-            Save book
+            {t('Save book')}
           </button>
         </div>
       </form>
@@ -284,6 +288,7 @@ export function Notes({
     save({ ...b, places: records })
     edit(undefined)
   }
+  const reviews = books.filter((b) => b.review && matches(b, b.review))
   function exportText() {
     void deliver('Interleaf.md', new Blob([markdown(books)], { type: 'text/markdown' })).catch(() =>
       warn('Export canceled or unavailable.')
@@ -300,7 +305,7 @@ export function Notes({
                 reviewing(true)
               }}
             >
-              {first.review ? 'Edit review' : 'Write review'}
+              {t(first.review ? 'Edit review' : 'Write review')}
             </button>
             <button
               onClick={() =>
@@ -310,7 +315,7 @@ export function Notes({
                 })
               }
             >
-              New note
+              {t('New note')}
             </button>
           </div>
           {first.review && <Format text={first.review} />}
@@ -318,32 +323,28 @@ export function Notes({
       ) : (
         <>
           <div className="heading">
-            <h2>Reading journal</h2>
-            <button onClick={exportText}>Export .md</button>
+            <h2>{t('Reading journal')}</h2>
+            <button onClick={exportText}>{t('Export .md')}</button>
           </div>
-          <label>
-            <input
-              aria-label="Search journal"
-              placeholder="Search notes, reviews or tags"
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          {books
-            .filter((b) => b.review && matches(b, b.review))
-            .map((b) => (
-              <div className="review" key={b.id}>
-                <strong>{b.title} · Review</strong>
-                <Format text={b.review!} />
-              </div>
-            ))}
+          <SearchField
+            label="Search journal"
+            placeholder={t('Search notes, reviews or tags')}
+            value={q}
+            onChange={search}
+          />
+          {reviews.map((b) => (
+            <div className="review" key={b.id}>
+              <strong>{b.title} · Review</strong>
+              <Format text={b.review!} />
+            </div>
+          ))}
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {!entries.length && (
+      {!entries.length && !reviews.length && (
         <p>
           {q
-            ? 'No matching notes.'
+            ? 'No matching journal entries.'
             : 'Save passages in the reader or add a note from book details.'}
         </p>
       )}
@@ -373,7 +374,7 @@ export function Notes({
             </div>
             {place.cfi && <ChevronRight />}
           </button>
-          <button aria-label="Edit entry" onClick={() => show({ b, place })}>
+          <button aria-label={t('Edit entry')} onClick={() => show({ b, place })}>
             <Pencil size={17} />
           </button>
         </div>
@@ -388,7 +389,7 @@ export function Notes({
               reviewing(false)
             }}
           >
-            Save review
+            {t('Save review')}
           </button>
         </Sheet>
       )}
@@ -396,20 +397,20 @@ export function Notes({
         <Sheet title={target.place.color ? 'Edit highlight' : 'Note'} close={() => edit(undefined)}>
           <Editor value={draft} change={write} />
           <label>
-            Tags
+            {t('Tags')}
             <input
-              placeholder="e.g. nature, ideas"
+              placeholder={t('e.g. nature, ideas')}
               value={tags}
               onChange={(e) => tag(e.target.value)}
             />
           </label>
           {color && (
             <label>
-              Highlight
+              {t('Highlight')}
               <select value={color} onChange={(e) => paint(e.target.value)}>
-                <option value="#ffc229">Yellow</option>
-                <option value="#39bf91">Green</option>
-                <option value="#fa7298">Pink</option>
+                <option value="#ffc229">{t('Yellow')}</option>
+                <option value="#39bf91">{t('Green')}</option>
+                <option value="#fa7298">{t('Pink')}</option>
               </select>
             </label>
           )}
@@ -422,7 +423,7 @@ export function Notes({
                 )
               }
             >
-              Share image
+              {t('Share image')}
             </button>
             {target.b.places?.some((p) => p.date === target.place.date) && (
               <button
@@ -431,11 +432,11 @@ export function Notes({
                   if (confirm('Delete this entry?')) update(true)
                 }}
               >
-                Delete
+                {t('Delete')}
               </button>
             )}
             <button className="add" onClick={() => update()}>
-              Save entry
+              {t('Save entry')}
             </button>
           </div>
           {error && <p role="alert">{error}</p>}

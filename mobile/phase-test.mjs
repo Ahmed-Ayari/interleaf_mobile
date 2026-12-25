@@ -69,18 +69,40 @@ try {
   const archive = page.waitForEvent('download')
   await click('Create backup')
   const file = await (await archive).path()
+  // Restore to a separate installation, including the EPUB bytes, before
+  // checking the existing-library merge below.
+  const clean = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true
+  })
+  clean.setDefaultTimeout(5000)
+  clean.on('dialog', (dialog) => dialog.accept())
+  const tap = (name) => clean.getByRole('button', { name, exact: true }).click()
+  await clean.goto(server.resolvedUrls.local[0])
+  await tap('Library')
+  await tap('Backup')
+  await clean.getByLabel('Restore file').setInputFiles(file)
+  await clean.getByText('Restored 3 books.').waitFor()
+  await clean.reload()
+  await tap('Journal')
+  await clean.getByText('Return to the orchard').waitFor()
+  await tap('Library')
+  await tap('Imported')
+  await clean.locator('.item button').first().click()
+  await clean.locator('.detail .add').click()
+  await clean.waitForFunction(() => document.querySelector('footer')?.innerText === '31%')
+  await clean.close()
   await click('Close')
   await page.locator('.item button').first().click()
   await page.locator('.edit-book').click()
   await click('Delete book')
   await click('Backup')
-  await page
-    .getByLabel('Restore file')
-    .setInputFiles({
-      name: 'bad.interleaf',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from('bad')
-    })
+  await page.getByLabel('Restore file').setInputFiles({
+    name: 'bad.interleaf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('bad')
+  })
   await page.getByText(/Restore failed/).waitFor()
   await page.getByLabel('Restore file').setInputFiles(file)
   await page.getByText('Restored 1 book.').waitFor()

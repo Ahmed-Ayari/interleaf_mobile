@@ -69,3 +69,9 @@ Run `npm.cmd run test:compatibility` after building the web bundle. The test cov
 These are simulated viewports. Android WebView, notification delivery, adaptive launcher icons and screen reader behavior still need native checks. Physical testing so far covers the Galaxy A52s on Android 14 with a 1.1 font scale.
 
 In Android Settings within Interleaf, Test notification schedules one preview without changing the daily schedule. Android may delay the preview. On the A52s, the OS posted the preview and the test restored the prior permissions afterward. TalkBack was bound with Interleaf foregrounded, but speech and focus order still require manual verification.
+
+### Debug to signed migration
+
+Android 15 emulator testing with WebView 124 exposed an IndexedDB InvalidBlob error when storing an EPUB backed by a document picker slice. Restore now stores the bytes it verifies in independent chunks. A debug export with three synthetic records restored successfully on a clean signed install. After force-stop and relaunch, the imported book opened, the saved position appeared, and the shelf, status, review, note and tag remained. A second restore skipped existing records.
+
+Before changing signing identities, export the library outside the installation. Check the backup on another installation before removing the original. Settings, custom fonts and activity history are separate from the library archive.

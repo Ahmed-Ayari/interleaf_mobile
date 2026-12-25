@@ -811,11 +811,12 @@ function App() {
         }
         if (!confirm('Restore ' + rows.length + ' books? Existing records will be kept.')) return
         const tx = d.transaction(['books', 'files'], 'readwrite')
+        const writes: Promise<unknown>[] = [tx.done]
         for (const row of rows) {
-          void tx.objectStore('books').put(row.book, row.book.id)
-          if (row.file) void tx.objectStore('files').put(row.file, row.book.id)
+          writes.push(tx.objectStore('books').put(row.book, row.book.id))
+          if (row.file) writes.push(tx.objectStore('files').put(row.file, row.book.id))
         }
-        await tx.done
+        await Promise.all(writes)
         set((old) => [
           ...rows.map((r) => r.book),
           ...old.filter((b) => !rows.some((r) => r.book.id === b.id))

@@ -16,7 +16,7 @@ The release uses a different signing certificate. Android cannot update the debu
 
 ## Beta limitations
 
-Arabic translation is partial. Reminder delivery can be delayed by Android battery management. Physical testing covers a Galaxy A52s on Android 14 with a debug build. Additional devices, spoken screen reader feedback and signed installation testing are still pending.
+Arabic translation is partial. Reminder delivery can be delayed by Android battery management. The debug build was tested on a Galaxy A52s running Android 14. A clean signed install on an Android 15 emulator restored an exported debug library, including an EPUB, reading progress and journal entries. More physical devices and spoken screen reader feedback still need testing.
 
 APK signing certificate SHA-256
 

@@ -121,10 +121,19 @@ export async function unpack(file: File) {
     delete b.onDisk
     seen.add(b.id)
     if (n) {
-      const epub = new File([file.slice(pos, pos + n)], 'restored.epub', {
-        type: 'application/epub+zip'
-      })
-      if ((await fingerprint(epub)) !== b.id) throw Error()
+      // Android document-provider slices can be readable but fail IndexedDB writes
+      // with InvalidBlob. Store the exact bytes validated, detached from the picker.
+      const hash = sha256.create()
+      const parts: Blob[] = []
+      for (let offset = 0; offset < n; offset += 1048576) {
+        const end = Math.min(n, offset + 1048576)
+        const bytes = await file.slice(pos + offset, pos + end).arrayBuffer()
+        if (bytes.byteLength !== end - offset) throw Error('Incomplete backup')
+        hash.update(new Uint8Array(bytes))
+        parts.push(new Blob([bytes]))
+      }
+      if (bytesToHex(hash.digest()) !== b.id) throw Error()
+      const epub = new File(parts, 'restored.epub', { type: 'application/epub+zip' })
       records.push({ book: b, file: epub })
       pos += n
     } else {

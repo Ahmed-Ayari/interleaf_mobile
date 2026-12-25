@@ -20,7 +20,7 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
 - [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
 - [ ] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Remaining work includes Arabic translation, daily recurrence and system bar checks.
-- [ ] Phase 10 · Signed APK and AAB signatures verified. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. TalkBack bound on the A52s. Verify spoken focus order, additional Android devices and a clean signed install before publishing.
+- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. TalkBack bound on the A52s. Verify spoken focus order and additional physical Android devices before publishing.
 
 ## How to use this build
 

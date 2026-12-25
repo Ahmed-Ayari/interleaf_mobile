@@ -1,82 +1,70 @@
-# Interleaf
+# Interleaf for Android
 
-[![CI](https://github.com/sometabs/interleaf/actions/workflows/ci.yml/badge.svg)](https://github.com/sometabs/interleaf/actions/workflows/ci.yml)
+Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 and later.
+Import your own books, pick up where you left off, and keep notes alongside the passages
+that inspired them. Your library stays on your device. No account or desktop app is required.
 
-An offline-first desktop reading companion for Windows and Linux. Organize your library, read your
-EPUBs, capture notes and quotes, plan your reading queue, and discover what to read next based on
-your own books.
+**1.0.0 beta** · [Release notes](mobile/RELEASE-1.0.0.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
-## Interleaf in use
+<p align="center">
+  <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
+  <img src="docs/screenshots/android/dark-library.png" width="30%" alt="Dark library with status filters and three sample books">
+  <img src="docs/screenshots/android/read.png" width="30%" alt="Low Tide open in the reader with text settings and a progress slider">
+</p>
 
-**Library.** Pick up where you left off, then browse named shelves of upright spines, horizontal
-stacks and covers turned face out. Books you can read in Interleaf carry a small mark.
+## Start reading
 
-<img src="docs/screenshots/01-library.png" width="800" alt="The library in dark mode: Continue reading cards for Alice and Frankenstein above shelves named Reading next and Fiction">
+The beta is currently an unpublished draft. You can [build a debug APK](#build-and-test)
+or install the signed APK if you have a copy from the maintainer.
 
-**Reader.** Read EPUBs in one or two pages or scrolling, in light, sepia, dark, or a theme that
-follows the app. Select a passage to keep it as a quote or a note, and bookmark pages as you go.
+1. Open a sample on **Home** or tap **Import** to choose a DRM-free EPUB up to 300 MiB.
+2. Swipe to turn pages. Tap the page to show controls, then **Aa** to adjust the font,
+   spacing, paper color and page-turn animation.
+3. Select a passage to highlight it or add a note. Tap its **Journal** entry to return to the page.
 
-<img src="docs/screenshots/02-reader.png" width="800" alt="Frankenstein open on two pages, with a saved quote highlighted and a bookmark ribbon on the page">
+## Explore your library
 
-**Reading journal.** A book's page gathers its status, rating, reading dates, time read, review,
-quotes and notes.
+- **Library** organizes books by shelf, status, rating and favorites. Add print books manually or scan an ISBN from a barcode photo.
+- **Discover** recommends unread titles from your collection. Open Library searches can add book details to your reading list. Import an EPUB separately to read the book.
+- **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
+- **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.
+- **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts. Some messages remain in English.
 
-<img src="docs/screenshots/03-book.png" width="800" alt="Frankenstein's page with its reading progress, time read, a saved quote and a note">
+## Back up before switching builds
 
-**Stats.** Follow your yearly goal, the books you finished each month, and how much time you spend
-reading.
+**The debug and signed APKs use different signing keys.** Android cannot install one over
+the other. Uninstalling removes local books, notes, settings and the recovery snapshot.
 
-<img src="docs/screenshots/04-stats.png" width="800" alt="Stats showing books finished by month, a reading goal, and twelve weeks of reading time">
+1. Choose **Library → Backup → Create backup**. Save the unencrypted `.interleaf` file somewhere private outside the app.
+2. Verify the backup on another installation before removing the original. Keep your source EPUBs.
+3. Install the new build, then choose **Library → Backup → Restore** and select the archive.
 
-## What you can do
+Restore adds missing books and preserves existing records. The archive includes EPUBs, covers,
+reading positions and journal entries. It excludes activity history, preferences and custom fonts.
+Desktop backups use a different format. There is no automatic cloud or desktop sync.
 
-- Add books from Open Library or enter them manually. Choose Grid or Shelf in Settings.
-- Attach an EPUB to a book, or drop one on the window, then read it in Interleaf. Footnotes open in
-  a popup, and quotes you save reopen at their place in the book.
-- Order your reading queue, revisit finished books in reading history, and set a yearly reading goal.
-- Discover what to read next from the books you rated highly, as cards or in columns you click
-  through from book to similar book, or find books like a specific title in your library.
-- Import Calibre or Kindle highlights with duplicate detection. Kindle clippings need English headers.
-- Press `Ctrl + K` to search your books, reviews, notes and quotes or run a command.
+## Build and test
 
-## Install
+Use Node.js 24 or 26, npm, JDK 21 and Android SDK 36. Set `JAVA_HOME` and `ANDROID_HOME`.
+The browser tests also require Chrome. From the repository root in PowerShell, run
 
-Download the Windows installer, AppImage or `.deb` from
-[Releases](https://github.com/sometabs/interleaf/releases). From 1.20.0 on, Interleaf checks for a
-new version when it starts and offers to restart into it. The Windows installer isn't signed, so
-Windows may warn the first time: click **More info**, then **Run anyway**.
-
-To build from source, install [Node.js 22.12 or newer](https://nodejs.org) and Git.
-
-```bash
-git clone https://github.com/sometabs/interleaf.git
-cd interleaf
-npm ci
+```powershell
+Set-Location mobile
+npm.cmd ci --allow-remote=root
+npm.cmd run android
+npm.cmd test
+npm.cmd run test:compatibility
+Set-Location android
+.\gradlew.bat assembleDebug
 ```
 
-Run `npm run build:win` for a Windows installer or `npm run build:linux` for a Linux AppImage and
-`.deb`. Build on the target operating system and find the result in `dist/`. Run `npm run dev`
-to try the app from source with a separate `Interleaf Dev` library.
+The APK is at `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+See the [mobile guide](mobile/README.md) for browser development, storage and release signing.
 
-## Your data and offline use
+## Project background
 
-Your library, the reader, writing, search, and statistics work offline. Book lookup, metadata
-refresh, and fetching new Discover candidates use Open Library. Interleaf ranks cached candidates
-locally. Optional **Advanced recommendations** adds meaning-based matching and may download a
-model on first use. At startup Interleaf asks GitHub whether a newer version exists; it sends
-nothing about your library.
+This fork adapts [Interleaf](https://github.com/sometabs/interleaf) for Android.
+The mobile app lives in [mobile/](mobile/). The original Windows and Linux instructions
+are in the [desktop README](README-desktop.md).
 
-EPUBs stay on your computer: Interleaf keeps its own copy and never changes the original. Books
-protected with DRM aren't supported and are refused when you attach them.
-
-**Data → Back up** saves your whole library, EPUBs included, to a folder you choose, and
-**Restore** brings it back on this computer or a new one. Interleaf also keeps automatic backups,
-in a folder you can change. **Export as Markdown** writes readable files for your notes app; it is
-not a backup.
-
-See [Library data and recommendations](docs/library-details.md) for data locations, backup
-timing, and how recommendations work.
-
-## License
-
-[MIT](LICENSE).
+[MIT license](LICENSE)

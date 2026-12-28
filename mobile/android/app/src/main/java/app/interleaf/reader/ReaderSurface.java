@@ -31,7 +31,7 @@ public class ReaderSurface extends Plugin {
                 active = true;
                 // Capacitor may pad the decor view around the camera cutout.
                 decor.setBackground(new android.graphics.drawable.ColorDrawable(
-                    call.getBoolean("night", false) ? 0xff192720 : 0xfffaf7ee));
+                    call.getBoolean("night", false) ? 0xff000000 : 0xfffaf7ee));
             } else if (active) {
                 decor.setBackground(previous);
                 previous = null;

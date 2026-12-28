@@ -1,12 +1,12 @@
 # Interleaf for Android
 
-**Status** · Phases 1–8 implemented. Phase 9 validation and Phase 10 release preparation are in progress.
+**Status** · Phases 1–9 implemented. Phase 10 beta validation is in progress.
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
 
 ## Project description
 
-Interleaf is a standalone, offline-first Android reading app for personal EPUB libraries and reading journals. The app keeps the desktop name and uses a warm paper palette, forest green controls and a full-screen reader. No account is required. Open Library search and explicit dictionary lookups need the internet. The desktop app stays separate.
+Interleaf is a standalone, offline-first Android reading app for personal EPUB libraries and reading journals. The default controls are monochrome. Dark mode and the full-screen reader’s night mode use pure black. Tap the page to show the controls over the text without changing pagination. No account is required. Open Library search and explicit dictionary lookups need the internet. The desktop app stays separate.
 
 React and TypeScript run in Capacitor. Foliate renders the books. Android uses SQLite for reading records, native private files for new EPUBs, IndexedDB for covers, recovery and older or restored EPUBs, and local preferences for goals and reading style.
 
@@ -19,7 +19,7 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Phase 6 · Entry editing and deletion, highlight recoloring, per-book reviews, standalone book notes, Markdown formatting controls and rendered preview, tags, journal search, quote PNG sharing and Markdown export.
 - [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
 - [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
-- [ ] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Remaining work includes Arabic translation, daily recurrence and system bar checks.
+- [x] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Arabic dialogs and reader controls passed narrow-screen tests. Android 15 delivered a daily reminder and scheduled the next day. Both system bars hid during reading and returned on exit. Arabic coverage remains partial.
 - [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. TalkBack bound on the A52s. Verify spoken focus order and additional physical Android devices before publishing.
 
 ## How to use this build
@@ -33,7 +33,8 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 
 - [x] Android debug build, installation and launch on a Galaxy A52s. Checked the library, manual-entry form, recovery control, reading controls and chapter navigation using bundled content.
 - [x] Chrome mobile tests cover reading, swipe recovery, search, chapter and percentage jumps, manual books, shelves, reviews, tagged notes, editing, PNG and Markdown downloads, deletion, invalid archive handling and restoration with temporary data.
-- [ ] Exercise physical ISBN scanning, external file-manager handlers, Android share destinations, orientation and sleep behavior, and native imports near the size ceiling. The browser tests do not prove those Android integrations.
+- [x] Android 15 accepted a 299 MiB synthetic EPUB from Files. The signed build rendered its chapter immediately after import. One cold reopen stayed on Opening for over 30 seconds. A second restart succeeded. The debug build applied KEEP_SCREEN_ON and held portrait until orientation lock was disabled.
+- [ ] Check camera ISBN capture, share destinations, sustained wake behavior and repeated near-limit opens on hardware. Release lint has 13 warnings and zero errors.
 - [ ] Test restore on a second device and profile large libraries. A single local recovery copy is not a substitute for an exported backup.
 - [ ] Desktop snapshot interoperability, additional recovery history and production release checks remain open. Rich formatting uses Markdown with a preview, not a WYSIWYG editor. No cloud synchronization is planned for this milestone.
 

@@ -1,4 +1,4 @@
-import { t } from './preferences'
+import { t, prefs } from './preferences'
 import { SearchField } from './SearchField'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import { X, Pencil, BookOpen, ChevronRight } from 'lucide-react'
@@ -225,14 +225,21 @@ export function BookEditor({
             />
           </label>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{t(error)}</p>}
         <div className="actions">
           {book && remove && (
             <button
               type="button"
               className="danger"
               onClick={() => {
-                if (confirm('Delete this book, its local EPUB and all its journal entries?'))
+                if (
+                  confirm(
+                    t(
+                      'Delete this book, its local EPUB and all its journal entries?',
+                      'هل تريد حذف الكتاب وملفه المحلي وكل ملاحظاته؟'
+                    )
+                  )
+                )
                   remove(book)
               }}
             >
@@ -334,18 +341,22 @@ export function Notes({
           />
           {reviews.map((b) => (
             <div className="review" key={b.id}>
-              <strong>{b.title} · Review</strong>
+              <strong>
+                {b.title} · {t('Review', 'مراجعة')}
+              </strong>
               <Format text={b.review!} />
             </div>
           ))}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {!entries.length && !reviews.length && (
         <p>
-          {q
-            ? 'No matching journal entries.'
-            : 'Save passages in the reader or add a note from book details.'}
+          {t(
+            q
+              ? 'No matching journal entries.'
+              : 'Save passages in the reader or add a note from book details.'
+          )}
         </p>
       )}
       {entries.map(({ b, place }) => (
@@ -366,10 +377,10 @@ export function Notes({
               {place.color ? (
                 <div>{place.text}</div>
               ) : (
-                <Format text={place.text || 'Bookmarked page'} />
+                <Format text={place.text || t('Bookmarked page')} />
               )}
               <time>
-                {new Date(place.date).toLocaleDateString()} {place.tags}
+                {new Date(place.date).toLocaleDateString(prefs().language)} {place.tags}
               </time>
             </div>
             {place.cfi && <ChevronRight />}
@@ -429,7 +440,7 @@ export function Notes({
               <button
                 className="danger"
                 onClick={() => {
-                  if (confirm('Delete this entry?')) update(true)
+                  if (confirm(t('Delete this entry?', 'هل تريد حذف هذه الملاحظة؟'))) update(true)
                 }}
               >
                 {t('Delete')}
@@ -439,7 +450,7 @@ export function Notes({
               {t('Save entry')}
             </button>
           </div>
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{t(error)}</p>}
         </Sheet>
       )}
     </>

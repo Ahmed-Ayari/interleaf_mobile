@@ -90,6 +90,7 @@ function Reminders({ p }: { p: Preferences }) {
         notifications: [
           {
             id: 9052,
+            isExactNotification: false,
             title: 'Interleaf',
             body: t(
               'Reminder preview · Time for a few pages.',
@@ -139,7 +140,8 @@ function Reminders({ p }: { p: Preferences }) {
               id,
               title: 'Interleaf',
               body: t('Time for a few pages.', 'حان وقت قراءة بضع صفحات.'),
-              schedule: { on: { hour, minute } }
+              isExactNotification: false,
+              schedule: { on: { hour, minute, second: 0 } }
             }
           ]
         })
@@ -294,7 +296,7 @@ export function Settings({
         <div className="pref-line">
           {t('Accent', 'لون التمييز')}
           <div className="swatches">
-            {['Forest', 'Clay', 'Indigo', 'Berry'].map((accent) => (
+            {['Black', 'Clay', 'Indigo', 'Berry'].map((accent) => (
               <button
                 key={accent}
                 aria-label={t(accent)}

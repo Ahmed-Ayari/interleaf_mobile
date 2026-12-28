@@ -93,7 +93,13 @@ export function ReaderTools({
           <h2>{t('In this book')}</h2>
           <p>
             {location.chapter}
-            {location.minutes != null ? ' · About ' + location.minutes + ' min left in book' : ''}
+            {location.minutes != null
+              ? ' · ' +
+                t(
+                  'About ' + location.minutes + ' min left in book',
+                  'متبقٍ نحو ' + location.minutes + ' دقيقة'
+                )
+              : ''}
           </p>
           <form
             onSubmit={(e) => {
@@ -115,7 +121,7 @@ export function ReaderTools({
               }}
             />
           </form>
-          <div role="status">{message}</div>
+          <div role="status">{t(message)}</div>
           {hits.map((h) => (
             <button className="entry" key={h.cfi} onClick={() => jump(h.cfi)}>
               <div>
@@ -140,7 +146,7 @@ export function ReaderTools({
                 ))
               : reader?.book.sections?.map((_, i) => (
                   <button className="entry" key={i} onClick={() => jump(i)}>
-                    Section {i + 1}
+                    {t('Section', 'قسم')} {i + 1}
                   </button>
                 )))}
         </dialog>

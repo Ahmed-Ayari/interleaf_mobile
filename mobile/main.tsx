@@ -8,6 +8,7 @@ import { SearchField } from './SearchField'
 import { BookEditor, Notes, stateOf, Sheet } from './organize'
 import {
   readNative,
+  readEpubFile,
   storeNative,
   eraseNative,
   fingerprint,
@@ -100,6 +101,7 @@ const surface = registerPlugin<{
 const storage = registerPlugin<{
   remove(arg: { id: string }): Promise<void>
   addListener(event: 'epub', fn: () => void): Promise<{ remove(): Promise<void> }>
+  verifyImport(options: { id: string; staged?: string }): Promise<void>
   incoming(): Promise<{ path?: string }>
   list(): Promise<{ records: Book[] }>
   put(arg: { record: Book }): Promise<void>
@@ -200,6 +202,8 @@ function Cover({ book: b }: { book: Book }) {
     </div>
   )
 }
+// Only the active book copy retains the import. Never persist the File in metadata.
+const importedFiles = new WeakMap<Book, File>()
 function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: Book) => void }) {
   const current = useRef(book)
   const [position, locate] = useState({ chapter: '', minutes: 0, index: 0 })
@@ -252,7 +256,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       (fontURL.current ? `@font-face{font-family:UserFont;src:url("${fontURL.current}")}` : '') +
         `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
         s +
-        `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${dark ? '#ede7d7' : '#242f28'}!important;background:${dark ? '#192720' : paper === 'Sepia' ? '#f3e2c1' : paper === 'White' ? '#ffffff' : '#faf7ee'}!important}`
+        `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${dark ? '#ededed' : '#141414'}!important;background:${dark ? '#000000' : paper === 'Sepia' ? '#f3e2c1' : paper === 'White' ? '#ffffff' : '#faf7ee'}!important}`
     )
   }
   useEffect(() => {
@@ -271,7 +275,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               type: 'application/epub+zip'
             })
           : book.onDisk
-            ? await readNative(book.id)
+            ? importedFiles.get(book) ?? (await readNative(book.id))
             : await (await db).get('files', book.id)
       if (stopped) return
       if (prefs().font) {
@@ -332,6 +336,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       })
       disconnect = connectTurns(v.renderer, host.current!)
       v.renderer.setAttribute('max-column-count', '1')
+      v.renderer.setAttribute('margin', '8px')
       style(v, size)
       v.addEventListener('relocate', (e) => {
         const { cfi, fraction } = (e as CustomEvent).detail
@@ -374,7 +379,10 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           {['#ffc229', '#39bf91', '#fa7298'].map((color, i) => (
             <button
               key={color}
-              aria-label={'Highlight ' + ['yellow', 'green', 'pink'][i]}
+              aria-label={t(
+                'Highlight ' + ['yellow', 'green', 'pink'][i],
+                'تظليل ' + ['أصفر', 'أخضر', 'وردي'][i]
+              )}
               style={{ background: color }}
               onClick={() => {
                 const { text, cfi, doc } = selection
@@ -469,7 +477,9 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               }}
             >
               {['Ivory', 'Sepia', 'White'].map((p) => (
-                <option key={p}>{p}</option>
+                <option key={p} value={p}>
+                  {t(p)}
+                </option>
               ))}
             </select>
           </label>
@@ -530,7 +540,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             ] as const
           ).map(([title, value, min, max, step, update, key]) => (
             <label key={title}>
-              {title}
+              {t(title)}
               <input
                 type="range"
                 value={value}
@@ -650,8 +660,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         <output aria-label={t('Reading progress')}>
           {progress === undefined
             ? error
-              ? 'Unavailable'
-              : 'Opening…'
+              ? t('Unavailable', 'غير متاح')
+              : t('Opening…', 'جارٍ الفتح…')
             : Math.round(seek == null ? progress * 100 : seek / 10) + '%'}
         </output>
         <button
@@ -718,10 +728,13 @@ function App() {
       try {
         const { path } = await storage.incoming()
         if (!path) return
-        const r = await fetch(Capacitor.convertFileSrc(path))
-        if (!r.ok) throw Error()
-        const f = new File([await r.blob()], 'incoming.epub', { type: 'application/epub+zip' })
-        await latestAdd.current(f)
+        const opt = { directory: Directory.Cache, path }
+        let moved = false
+        try {
+          moved = !!(await latestAdd.current(await readEpubFile(opt), path))
+        } finally {
+          if (!moved) await Filesystem.deleteFile(opt).catch(() => {})
+        }
       } catch {
         warn('Could not open the shared EPUB. Try Import.')
       }
@@ -768,7 +781,15 @@ function App() {
       try {
         await snapshot(books)
       } catch {
-        if (!confirm('Could not create a recovery copy. Delete anyway?')) return
+        if (
+          !confirm(
+            t(
+              'Could not create a recovery copy. Delete anyway?',
+              'تعذّر إنشاء نسخة استعادة. هل تريد الحذف رغم ذلك؟'
+            )
+          )
+        )
+          return
       }
       if (native) await storage.remove({ id: b.id })
       const tx = d.transaction(['books', 'files'], 'readwrite')
@@ -784,7 +805,7 @@ function App() {
       editor(false)
       selectShelf('')
     } catch {
-      alert('Could not remove this book.')
+      alert(t('Could not remove this book.', 'تعذّر حذف هذا الكتاب.'))
     }
   }
   async function transfer(file?: File) {
@@ -809,7 +830,15 @@ function App() {
           report('All books already exist. Nothing changed.')
           return
         }
-        if (!confirm('Restore ' + rows.length + ' books? Existing records will be kept.')) return
+        if (
+          !confirm(
+            t(
+              'Restore ' + rows.length + ' books? Existing records will be kept.',
+              'هل تريد استعادة الكتب (' + rows.length + ')؟ ستبقى السجلات الحالية.'
+            )
+          )
+        )
+          return
         const tx = d.transaction(['books', 'files'], 'readwrite')
         const writes: Promise<unknown>[] = [tx.done]
         for (const row of rows) {
@@ -821,7 +850,12 @@ function App() {
           ...rows.map((r) => r.book),
           ...old.filter((b) => !rows.some((r) => r.book.id === b.id))
         ])
-        report('Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'))
+        report(
+          t(
+            'Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'),
+            'تمت استعادة الكتب (' + rows.length + ').'
+          )
+        )
       }
     } catch {
       report(
@@ -855,7 +889,7 @@ function App() {
     set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
     persist(b).catch(() => warn('Could not save changes. Check device storage.'))
   }
-  async function add(file: File) {
+  async function add(file: File, staged?: string) {
     wait(true)
     warn('')
     let parsed: Awaited<ReturnType<typeof makeBook>> | undefined
@@ -881,7 +915,15 @@ function App() {
         author: label(m.author) || 'Unknown author',
         time: Date.now()
       }
-      if (native) await storeNative(id, file)
+      if (native) {
+        try {
+          if (!staged) await storeNative(id, file)
+          await storage.verifyImport({ id, staged })
+        } catch (e) {
+          if (!staged) await eraseNative(id).catch(() => {})
+          throw e
+        }
+      }
       const tx = (await db).transaction(['files', 'books'], 'readwrite')
       await Promise.all([
         native ? undefined : tx.objectStore('files').put(file, id),
@@ -892,7 +934,10 @@ function App() {
       choose('All')
       selectShelf('')
       search('')
-      open(b)
+      const current = { ...b }
+      if (native) importedFiles.set(current, file)
+      open(current)
+      return true
     } catch {
       warn('Couldn’t import this EPUB. Check the file and available storage.')
     } finally {
@@ -955,7 +1000,7 @@ function App() {
             remove={remove}
           />
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{t(error)}</p>}
         <header>
           <button aria-label={t('Back')} onClick={() => show(undefined)}>
             <ArrowLeft />
@@ -970,7 +1015,9 @@ function App() {
         </header>
         <Cover book={selected} />
         <h2>{selected.title}</h2>
-        <span>{selected.author}</span>
+        <span dir="auto">
+          {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
+        </span>
         <button className="edit-book" onClick={() => editor(true)}>
           {t('Edit book')} · {t(stateOf(selected))}
           {selected.shelf ? ' · ' + selected.shelf : ''}
@@ -1044,8 +1091,10 @@ function App() {
       {data && (
         <Sheet title="Library backup" close={() => manage(false)}>
           <p>
-            Includes books, EPUB files, covers and journal entries. Store the unencrypted file
-            privately. Restore adds missing books only.
+            {t(
+              'Includes books, EPUB files, covers and journal entries. Store the unencrypted file privately. Restore adds missing books only.',
+              'تشمل النسخة الكتب وملفات EPUB والأغلفة واليوميات. احفظ الملف غير المشفّر في مكان خاص. تُضاف الكتب المفقودة فقط.'
+            )}
           </p>
           <div className="actions">
             <button disabled={busy} className="add" onClick={() => transfer()}>
@@ -1075,14 +1124,17 @@ function App() {
                 if (file) void transfer(file)
               }}
             >
-              Recover missing books · {new Date(recovery).toLocaleDateString()}
+              {t('Recover missing books', 'استعادة الكتب المفقودة')} ·{' '}
+              {new Date(recovery).toLocaleDateString(p.language)}
             </button>
           )}
           <p>
-            One local recovery copy is kept for up to the next snapshot. It includes deleted books
-            until replaced.
+            {t(
+              'One local recovery copy is kept for up to the next snapshot. It includes deleted books until replaced.',
+              'يحتفظ التطبيق بنسخة استعادة محلية واحدة تشمل الكتب المحذوفة حتى تُستبدل.'
+            )}
           </p>
-          <p role="status">{busy ? 'Working…' : notice}</p>
+          <p role="status">{t(busy ? 'Working…' : notice)}</p>
         </Sheet>
       )}
       <header>
@@ -1113,7 +1165,7 @@ function App() {
           }}
         />
       </header>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {tab === 'Discover' ? (
         <Discover
           books={books}
@@ -1174,7 +1226,7 @@ function App() {
                     value={query}
                     onChange={search}
                   />
-                  <nav aria-label={t('Filter books')}>
+                  <nav className="book-filters" aria-label={t('Filter books')}>
                     {[
                       'All',
                       'Reading',
@@ -1233,7 +1285,9 @@ function App() {
                     <button onClick={() => show(b.id)}>
                       <Cover book={b} />
                       <strong>{b.title}</strong>
-                      <span>{b.author}</span>
+                      <span dir="auto">
+                        {b.author === 'Unknown author' ? t(b.author) : b.author}
+                      </span>
                     </button>
                     <button
                       className="mark"

@@ -45,22 +45,36 @@ function nativePath(id: string) {
   if (!/^[0-9a-f]{64}$/.test(id)) throw Error('Invalid file id')
   return { path: 'epubs/' + id + '.epub', directory: Directory.Data }
 }
-export async function readNative(id: string) {
-  const { uri } = await Filesystem.getUri(nativePath(id))
-  const r = await fetch(Capacitor.convertFileSrc(uri))
-  if (!r.ok) throw Error('Missing file')
-  return new File([await r.blob()], id + '.epub', { type: 'application/epub+zip' })
+export async function readEpubFile(opt: { path: string; directory: Directory }) {
+  const { uri } = await Filesystem.getUri(opt)
+  const { size } = await Filesystem.stat(opt)
+  if (!size || size > maxSize) throw Error('Invalid EPUB size')
+  try {
+    const response = await fetch(Capacitor.convertFileSrc(uri))
+    if (!response.ok) throw Error()
+    const blob = await response.blob()
+    if (blob.size !== size) throw Error()
+    return new File([blob], opt.path.split('/').pop()!, { type: 'application/epub+zip' })
+  } catch {
+    // Some Android WebViews reject a large single local response.
+    const parts: Blob[] = []
+    for (let offset = 0; offset < size; offset += 786432) {
+      const length = Math.min(786432, size - offset)
+      const { data } = await Filesystem.readFile({ ...opt, offset, length })
+      if (typeof data !== 'string') throw Error()
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      if (bytes.length !== length) throw Error('Incomplete EPUB')
+      parts.push(new Blob([bytes]))
+    }
+    return new File(parts, opt.path.split('/').pop()!, { type: 'application/epub+zip' })
+  }
+}
+export function readNative(id: string) {
+  return readEpubFile(nativePath(id))
 }
 export async function storeNative(id: string, file: File) {
   const opt = nativePath(id)
-  try {
-    await writeBlob(opt.path, opt.directory, file)
-    const copy = await readNative(id)
-    if (copy.size !== file.size || (await fingerprint(copy)) !== id) throw Error('Incomplete copy')
-  } catch (e) {
-    await Filesystem.deleteFile(opt).catch(() => {})
-    throw e
-  }
+  await writeBlob(opt.path, opt.directory, file)
 }
 export async function eraseNative(id: string) {
   await Filesystem.deleteFile(nativePath(id))

@@ -26,7 +26,10 @@ public class ReadingStore extends Plugin {
         android.net.Uri uri = pending;
         pending = null;
         if (uri == null) {call.resolve(new JSObject());return;}
-        java.io.File file = new java.io.File(getContext().getCacheDir(), "incoming.epub");
+        java.io.File file;
+        try {
+            file = java.io.File.createTempFile("incoming-", ".epub", getContext().getCacheDir());
+        } catch (java.io.IOException e) {call.reject("Cannot stage EPUB", e);return;}
         try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri);
              java.io.OutputStream out = new java.io.FileOutputStream(file)) {
             byte[] buffer = new byte[65536];
@@ -38,9 +41,40 @@ public class ReadingStore extends Plugin {
                 out.write(buffer,0,n);
             }
             JSObject result = new JSObject();
-            result.put("path",file.getAbsolutePath());
+            result.put("path", file.getName());
             call.resolve(result);
         } catch(Exception e) {file.delete();call.reject("Cannot read EPUB",e);}
+    }
+
+    // Verify private storage directly instead of materializing a second WebView blob.
+    @PluginMethod public void verifyImport(PluginCall call) {
+        String id = call.getString("id", "");
+        String staged = call.getString("staged", "");
+        if (!id.matches("[a-f0-9]{64}") || (!staged.isEmpty() && !staged.matches("incoming-[0-9]+\\.epub"))) {
+            call.reject("Invalid import path");
+            return;
+        }
+        java.io.File folder = new java.io.File(getContext().getFilesDir(), "epubs");
+        java.io.File target = new java.io.File(folder, id + ".epub");
+        java.io.File source = staged.isEmpty() ? target : new java.io.File(getContext().getCacheDir(), staged);
+        try {
+            java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");
+            try (java.io.InputStream stream = new java.io.FileInputStream(source)) {
+                byte[] block = new byte[65536];
+                int count;
+                while ((count = stream.read(block)) != -1) hash.update(block, 0, count);
+            }
+            String actual = new java.math.BigInteger(1, hash.digest()).toString(16);
+            if (!id.equals(String.format("%64s", actual).replace(' ', '0'))) {
+                call.reject("Incomplete EPUB");
+                return;
+            }
+            if (!staged.isEmpty()) {
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new java.io.IOException();
+                if (!source.renameTo(target)) throw new java.io.IOException();
+            }
+            call.resolve();
+        } catch (Exception e) {call.reject("Cannot verify EPUB", e);}
     }
 
     @PluginMethod public void remove(PluginCall call) {

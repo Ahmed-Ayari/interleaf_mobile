@@ -3,7 +3,7 @@
 }
 body {
   background: #faf8f1;
-  color: #203b31;
+  color: #111111;
   font:
     15px 'DM Sans',
     sans-serif;
@@ -57,11 +57,11 @@ h2,
   letter-spacing: -1px;
 }
 h1 svg {
-  fill: #b3c7a3;
+  fill: #bbbbbb;
 }
 .add,
 nav button[aria-pressed='true'] {
-  background: #214b3a;
+  background: #000000;
   color: white;
 }
 .add,
@@ -74,9 +74,9 @@ nav button {
 .hero {
   margin: 26px 0 30px;
   width: 100%;
-  background: radial-gradient(ellipse at top left, #446e59, #173d31 80%);
+  background: radial-gradient(ellipse at top left, #555555, #000000 80%);
   border-radius: 22px;
-  color: #fff9ec;
+  color: #ffffff;
   text-align: left;
   padding: 24px 6%;
   gap: 8%;
@@ -104,7 +104,7 @@ small {
   letter-spacing: 1.5px;
   font-size: 10px;
   font-weight: 600;
-  color: #d7e5c4;
+  color: #dddddd;
 }
 span,
 .item strong {
@@ -114,7 +114,7 @@ span,
   white-space: nowrap;
 }
 .hero span {
-  color: #cedcd3;
+  color: #dddddd;
   font-size: 13px;
 }
 b {
@@ -125,12 +125,12 @@ progress {
   display: block;
   width: 95%;
   height: 5px;
-  accent-color: #dfeabd;
+  accent-color: #ffffff;
   margin: 12px 0 -6px;
 }
 label {
-  background: #eeeee5;
-  color: #47584e;
+  background: #ededed;
+  color: #444444;
   border-radius: 14px;
   padding: 0 14px;
   margin: 16px 0 12px;
@@ -147,7 +147,7 @@ nav {
 }
 nav button {
   min-height: 35px;
-  border: 1px solid #dddfd4;
+  border: 1px solid #dddddd;
   padding: 0 12px;
   font-size: 13px;
 }
@@ -171,7 +171,7 @@ section {
 }
 .item span {
   font-size: 12px;
-  color: #657269;
+  color: #555555;
   margin-top: 3px;
 }
 .cover {
@@ -235,7 +235,7 @@ section {
   color: white;
 }
 .mark svg {
-  background: #182820b3;
+  background: #000000b3;
   border-radius: 50%;
   width: 30px;
   height: 30px;
@@ -260,7 +260,7 @@ foliate-view {
 p {
   justify-content: center;
   margin: 30px 0;
-  color: #57695c;
+  color: #555555;
 }
 @media (min-width: 650px) {
   main {
@@ -301,7 +301,7 @@ p {
   margin-top: 14%;
 }
 .mark svg {
-  background: #173d31dc;
+  background: #000000dc;
 }
 .cover small {
   font-size: 5cqw;
@@ -327,7 +327,7 @@ main > header {
   justify-content: space-around;
   padding: 10px 5% calc(10px + env(safe-area-inset-bottom));
   background: #faf8f1;
-  border-top: 1px solid #deded3;
+  border-top: 1px solid #dddddd;
   z-index: 3;
 }
 .dock button {
@@ -335,7 +335,7 @@ main > header {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: #657269;
+  color: #555555;
   min-width: 80px;
 }
 .dock svg {
@@ -344,16 +344,16 @@ main > header {
   border-radius: 22px;
 }
 .dock button[aria-current] {
-  color: #174430;
+  color: #000000;
 }
 .dock button[aria-current] svg {
-  background: #dce9d5;
+  background: #ededed;
 }
 .entry {
   width: 100%;
   text-align: left;
   justify-content: space-between;
-  border-bottom: 1px solid #deded3;
+  border-bottom: 1px solid #dddddd;
   padding: 20px 0;
   gap: 16px;
 }
@@ -369,12 +369,12 @@ main > header {
   margin: 8px 0;
 }
 .entry time {
-  color: #657269;
+  color: #555555;
   font-size: 12px;
 }
 article.night {
-  background: #192720;
-  color: #ede7d7;
+  background: #000000;
+  color: #ededed;
 }
 article header,
 article footer {
@@ -387,6 +387,7 @@ article footer {
 }
 .sheet {
   position: fixed;
+  right: auto;
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
@@ -408,7 +409,7 @@ textarea {
   font: inherit;
   background: transparent;
   color: inherit;
-  border: 1px solid #8a9986;
+  border: 1px solid #888888;
   border-radius: 12px;
   min-height: 110px;
   margin: 18px 0;
@@ -420,7 +421,7 @@ article header span {
   flex: 1;
 }
 .activity {
-  border-block: 1px solid #deded3;
+  border-block: 1px solid #dddddd;
   margin: -8px 0 18px;
 }
 .activity button,
@@ -445,7 +446,7 @@ article header span {
 .activity span,
 .heading button,
 .days {
-  color: #586c60;
+  color: #555555;
   font-size: 13px;
 }
 .week {
@@ -456,7 +457,7 @@ article header span {
 .week i {
   border-radius: 5px;
   width: 6px;
-  background: #88a689;
+  background: #888888;
 }
 .week i:last-child {
   background: #22533f;
@@ -467,7 +468,7 @@ article header span {
 }
 .days strong {
   display: block;
-  color: #214b3a;
+  color: #000000;
 }
 select {
   margin-left: auto;
@@ -484,14 +485,14 @@ select {
   font-size: 23px;
 }
 .hero {
-  background: radial-gradient(ellipse at bottom left, #64856b, #204b3d 64%, #143f32);
+  background: radial-gradient(ellipse at bottom left, #555555, #000000 64%, #000000);
   box-shadow: 0 6px 15px #233d3012;
 }
 .hero b {
   display: inline-flex;
   border-radius: 30px;
-  background: #f0efd7;
-  color: #16392d;
+  background: #ffffff;
+  color: #000000;
   padding: 9px 16px;
   margin-top: 15px;
 }
@@ -509,7 +510,7 @@ select {
 }
 .detail {
   text-align: center;
-  background: linear-gradient(#e0e9d9, #faf8f1 65%);
+  background: linear-gradient(#ededed, #faf8f1 65%);
   min-height: 100dvh;
 }
 .detail .cover {
@@ -534,7 +535,7 @@ select {
 }
 .detail h3 {
   margin-top: 30px;
-  border-top: 1px solid #dadbd1;
+  border-top: 1px solid #dddddd;
   padding-top: 24px;
 }
 h3 {
@@ -545,7 +546,7 @@ h3 {
 }
 .entry span {
   font-size: 13px;
-  color: #647268;
+  color: #555555;
   white-space: normal;
 }
 .type button {
@@ -555,7 +556,7 @@ h3 {
   white-space: nowrap;
 }
 .type input {
-  accent-color: #28543a;
+  accent-color: #000000;
 }
 .type {
   max-height: 88dvh;
@@ -628,16 +629,16 @@ h3 {
   filter: brightness(0.65);
 }
 article {
-  --accent: #24533f;
-  --tint: #e7eadf;
-  --line: #d9ddcf;
-  --ink: #243d32;
+  --accent: #000000;
+  --tint: #ededed;
+  --line: #dddddd;
+  --ink: #111111;
 }
 article.night {
-  --accent: #c5dfac;
-  --tint: #283d32;
-  --line: #405448;
-  --ink: #ede7d7;
+  --accent: #ffffff;
+  --tint: #252525;
+  --line: #424242;
+  --ink: #ededed;
 }
 article header,
 article footer {
@@ -720,7 +721,7 @@ dialog.sheet.type {
   color: var(--ink);
 }
 .type::backdrop {
-  background: #0e1d1866;
+  background: #00000066;
 }
 .type h2 {
   line-height: 46px;
@@ -788,7 +789,7 @@ dialog.sheet.type {
   display: none;
 }
 :focus-visible {
-  outline: 2px solid var(--accent, #24533f);
+  outline: 2px solid var(--accent, #000000);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -902,7 +903,7 @@ article[data-paper='White']:not(.night) {
 dialog.tools {
   border: 0;
   background: #faf8f1;
-  color: #203b31;
+  color: #111111;
   top: auto;
   margin: 0;
   max-height: 87dvh;
@@ -913,7 +914,7 @@ dialog.tools {
   padding: 22px 20px calc(26px + env(safe-area-inset-bottom));
 }
 dialog.tools::backdrop {
-  background: #10251fb3;
+  background: #000000b3;
 }
 .tools .close {
   float: right;
@@ -947,8 +948,8 @@ dialog.tools::backdrop {
 .edit-book,
 .filters select {
   font-size: 14px;
-  background: #e6ecdf;
-  color: #214736;
+  background: #ededed;
+  color: #000000;
   padding: 0 14px;
   border-radius: 24px;
   font-weight: 600;
@@ -957,7 +958,7 @@ dialog.tools::backdrop {
   cursor: pointer;
 }
 .actions .add {
-  background: #214b3a;
+  background: #000000;
   color: white;
 }
 .actions .danger {
@@ -990,7 +991,7 @@ dialog.tools::backdrop {
 .note-row {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #dbe1d6;
+  border-bottom: 1px solid #dddddd;
 }
 .note-row .entry {
   min-width: 0;
@@ -1014,7 +1015,7 @@ dialog.tools::backdrop {
 }
 .review {
   padding: 16px 0;
-  border-bottom: 1px solid #dbe1d6;
+  border-bottom: 1px solid #dddddd;
 }
 .tools input:not([type='file']) {
   min-width: 0;
@@ -1056,33 +1057,33 @@ article header dialog.tools button:last-child {
   font: inherit;
 }
 article.night dialog.tools {
-  background: #192720;
-  color: #ede7d7;
+  background: #000000;
+  color: #ededed;
 }
 article.night .tools p {
-  color: #d6dfd6;
+  color: #dddddd;
 }
 article.night .tools label {
-  background: #304937;
-  color: #f5efdc;
+  background: #252525;
+  color: #ffffff;
 }
 article.night .tools input::placeholder {
-  color: #bdc9be;
+  color: #bbbbbb;
 }
 article.night .tools .entry {
-  border-color: #405448;
+  border-color: #424242;
 }
 
 /* Use the rounded field as the focus target, including Android text input. */
 :root {
-  --field-ring: #397458;
-  --field-ink: #203b31;
-  --field-bg: #eeeee5;
+  --field-ring: #444444;
+  --field-ink: #111111;
+  --field-bg: #ededed;
 }
 article.night {
-  --field-ring: #bcdba6;
-  --field-ink: #ede7d7;
-  --field-bg: #304937;
+  --field-ring: #ffffff;
+  --field-ink: #ededed;
+  --field-bg: #252525;
 }
 :where(button, select, label, input, a, textarea) {
   -webkit-tap-highlight-color: transparent;
@@ -1151,7 +1152,7 @@ nav:not(.dock) {
   outline-offset: -4px;
 }
 .search-field .search-action {
-  background: #214b3a;
+  background: #000000;
   color: #fff;
   padding: 0 14px;
   font-size: 14px;
@@ -1166,8 +1167,8 @@ nav:not(.dock) {
   background: transparent;
 }
 .night .search-action:enabled {
-  background: #c5dfac;
-  color: #192720;
+  background: #ffffff;
+  color: #000000;
 }
 .search-field:focus-within,
 label:has(> input:focus:not([type='range'], [type='checkbox'], [type='file'])),
@@ -1189,7 +1190,7 @@ label > select {
 }
 .fields > label,
 .activityMore label {
-  color: #46584c;
+  color: #444444;
 }
 .fields select,
 .filters select,
@@ -1225,7 +1226,7 @@ label > select {
 .empty-library {
   margin: 28px auto;
   text-align: center;
-  color: #52665a;
+  color: #555555;
 }
 .empty-library p {
   margin: 10px 0;
@@ -1235,21 +1236,21 @@ label > select {
   margin: auto;
   font-weight: 600;
   padding-inline: 14px;
-  color: #214b3a;
+  color: #000000;
 }
 .catalogue-hint {
   white-space: normal;
   font-size: 13px;
-  color: #57695c;
+  color: #555555;
 }
 .catalogue-result {
   padding: 16px 0;
-  border-bottom: 1px solid #deded3;
+  border-bottom: 1px solid #dddddd;
   overflow-wrap: anywhere;
 }
 .catalogue-result div {
   margin-top: 5px;
-  color: #57695c;
+  color: #555555;
 }
 .entry > div {
   min-width: 0;
@@ -1300,14 +1301,14 @@ dialog :is(button, input, select, textarea) {
 .search-field > button.clear-field:active {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
-:where(.dock, nav[aria-label='Filter books']) button {
+:where(.dock, nav.book-filters) button {
   user-select: none;
 }
-nav[aria-label='Filter books'] button {
+nav.book-filters button {
   min-height: 44px;
 }
-nav[aria-label='Filter books'] button[aria-pressed='true'] {
-  border-color: #214b3a;
+nav.book-filters button[aria-pressed='true'] {
+  border-color: #000000;
 }
 .entry {
   border-radius: 0;
@@ -1352,4 +1353,26 @@ button.entry:focus-visible {
   main:has(> .search-field input:not(:placeholder-shown)) > nav:not(.dock) {
     padding-bottom: 14px;
   }
+}
+/* Overlay native toolbars so toggling controls never repaginates an EPUB. */
+article[data-immersive] {
+  position: relative;
+  --reader-top: max(6px, env(safe-area-inset-top));
+  --reader-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-block: var(--reader-top) var(--reader-bottom);
+}
+article[data-immersive] > :is(header, footer) {
+  position: absolute;
+  z-index: 3;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  background: inherit;
+}
+article[data-immersive] > header {
+  top: var(--reader-top);
+  border-bottom: 1px solid var(--line);
+}
+article[data-immersive] > footer {
+  bottom: var(--reader-bottom);
+  border-top: 1px solid var(--line);
 }

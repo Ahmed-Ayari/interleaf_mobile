@@ -4,7 +4,7 @@ import { openDB } from 'idb'
 
 export const defaults = {
   theme: 'System',
-  accent: 'Forest',
+  accent: 'Black',
   language: 'en',
   featured: true,
   activity: true,
@@ -21,6 +21,7 @@ const key = 'interleaf.preferences.v1'
 let current = { ...defaults }
 try {
   current = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }
+  if (current.accent === 'Forest') current.accent = 'Black'
 } catch {
   /* Invalid preferences should not block access to the library. */
 }
@@ -212,11 +213,52 @@ const arabic: Record<string, string> = {
   Bold: 'عريض',
   Italic: 'مائل',
   Strike: 'مشطوب',
-  Forest: 'غابة',
+  Black: 'أسود',
   Clay: 'طيني',
   Indigo: 'نيلي',
   Berry: 'توتي',
   Light: 'فاتح',
   Dark: 'داكن',
-  System: 'النظام'
+  System: 'النظام',
+  'Look up on Wiktionary': 'بحث في ويكاموس',
+  'Cancel highlight': 'إلغاء التظليل',
+  'Animations are off while reduced motion is enabled.': 'الحركات متوقفة لأن تقليل الحركة مفعّل.',
+  'Show reading controls': 'إظهار أدوات القراءة',
+  'Couldn’t open this book. Try a DRM-free EPUB.': 'تعذّر فتح الكتاب. جرّب ملف EPUB غير محمي.',
+  'Reading progress': 'تقدّم القراءة',
+  'Restore file': 'ملف الاستعادة',
+  'Filter books': 'تصفية الكتب',
+  'Catalogue search': 'البحث في الفهرس',
+  Main: 'التنقّل الرئيسي',
+  Writing: 'الكتابة',
+  'Close contents': 'إغلاق الفهرس',
+  'First 100 matches': 'أول ١٠٠ نتيجة',
+  'Could not search this book.': 'تعذّر البحث في هذا الكتاب.',
+  'Catalogue unavailable. You can still read offline.':
+    'الفهرس غير متاح. يمكنك متابعة القراءة دون اتصال.',
+  'Could not open the shared EPUB. Try Import.': 'تعذّر فتح الكتاب المشترك. جرّب الاستيراد.',
+  'Local recovery copy unavailable. Create a manual backup.':
+    'نسخة الاستعادة المحلية غير متاحة. أنشئ نسخة احتياطية يدويًا.',
+  'File cleanup incomplete.': 'لم يكتمل حذف الملفات.',
+  'Backup prepared. Keep a copy outside the app.':
+    'تم إعداد النسخة الاحتياطية. احفظها خارج التطبيق.',
+  'All books already exist. Nothing changed.': 'جميع الكتب موجودة بالفعل. لم يتغيّر شيء.',
+  'Restore failed. Check the mobile backup and storage.':
+    'فشلت الاستعادة. تحقق من نسخة الهاتف ومساحة التخزين.',
+  'Export canceled or unavailable.': 'أُلغي التصدير أو أنه غير متاح.',
+  'Local storage unavailable.': 'التخزين المحلي غير متاح.',
+  'Could not save changes. Check device storage.': 'تعذّر حفظ التغييرات. تحقق من مساحة التخزين.',
+  'Choose an EPUB up to 300 MB.': 'اختر ملف EPUB لا يتجاوز ٣٠٠ ميغابايت.',
+  'Couldn’t import this EPUB. Check the file and available storage.':
+    'تعذّر استيراد الكتاب. تحقق من الملف والمساحة المتاحة.',
+  'Cannot open this image.': 'تعذّر فتح الصورة.',
+  'No ISBN found. Use a clear, horizontal barcode photo or enter it manually.':
+    'لم يُعثر على رقم الكتاب. استخدم صورة أفقية واضحة للباركود أو أدخل الرقم يدويًا.',
+  'Share canceled or quote too long.': 'أُلغيت المشاركة أو الاقتباس طويل جدًا.',
+  'Working…': 'جارٍ التنفيذ…',
+  'Adding…': 'جارٍ الإضافة…',
+  'Unknown author': 'مؤلف غير معروف',
+  serif: 'مذيّل',
+  'sans-serif': 'بلا تذييل',
+  monospace: 'ثابت العرض'
 }

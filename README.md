@@ -4,7 +4,7 @@ Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 an
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-**1.0.0 beta** · [Release notes](mobile/RELEASE-1.0.0.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
+**1.0.0 release candidate** · [Release notes](mobile/RELEASE-1.0.0.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
 <p align="center">
   <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
@@ -14,7 +14,7 @@ that inspired them. Your library stays on your device. No account or desktop app
 
 ## Start reading
 
-The beta is currently an unpublished draft. You can [build a debug APK](#build-and-test)
+The release candidate is currently an unpublished draft. You can [build a debug APK](#build-and-test)
 or install the signed APK if you have a copy from the maintainer.
 
 1. Open a sample on **Home** or tap **Import** to choose a DRM-free EPUB up to 300 MiB.
@@ -24,11 +24,25 @@ or install the signed APK if you have a copy from the maintainer.
 
 ## Explore your library
 
-- **Library** organizes books by shelf, status, rating and favorites. Add print books manually or scan an ISBN from a barcode photo.
+- **Library** organizes books by shelf, status, rating and favorites. Add print books manually or tap **Scan ISBN** and center the printed barcode in the live camera guide. The number fills in automatically.
 - **Discover** recommends unread titles from your collection. Open Library searches can add book details to your reading list. Import an EPUB separately to read the book.
 - **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
 - **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.
 - **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts, localized journal exports and right-aligned quote cards.
+
+## Tablet reading and live scanning
+
+Wide windows fit more of the library. Choose **Aa → Page layout** to switch between one page and a two-page spread in reflowable books. Scanning uses the live camera and fills the ISBN field automatically.
+
+<p align="center">
+  <img src="docs/screenshots/android/tablet-home.png" width="39%" alt="Tablet Home with reading activity beside the featured book">
+  <img src="docs/screenshots/android/tablet-reader.png" width="39%" alt="Two-page layout in a test EPUB">
+  <img src="docs/screenshots/android/live-scanner.png" width="12%" alt="Live scanner guide with a simulated barcode">
+</p>
+
+## GitHub updates
+
+Signed APKs check for stable updates on unmetered networks. Use **Settings → App updates** to check immediately or switch off automatic updates. Android may request permission to install from this source. Eligible Android 12 and newer devices can apply verified updates when you leave the app from Home. If Android requires confirmation, choose **Install update** in Settings.
 
 ## Back up before switching builds
 

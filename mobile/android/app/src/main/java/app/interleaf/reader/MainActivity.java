@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(android.os.Bundle state) {
         registerPlugin(ReadingStore.class);
         registerPlugin(ReaderSurface.class);
+        registerPlugin(AppUpdates.class);
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams params = getWindow().getAttributes();

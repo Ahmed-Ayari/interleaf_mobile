@@ -11,6 +11,7 @@ export const defaults = {
   shelf: true,
   tracking: true,
   online: true,
+  updates: true,
   guide: true,
   reminder: false,
   time: '20:00',
@@ -252,8 +253,6 @@ const arabic: Record<string, string> = {
   'Couldn’t import this EPUB. Check the file and available storage.':
     'تعذّر استيراد الكتاب. تحقق من الملف والمساحة المتاحة.',
   'Cannot open this image.': 'تعذّر فتح الصورة.',
-  'No ISBN found. Use a clear, horizontal barcode photo or enter it manually.':
-    'لم يُعثر على رقم الكتاب. استخدم صورة أفقية واضحة للباركود أو أدخل الرقم يدويًا.',
   'Share canceled or quote too long.': 'أُلغيت المشاركة أو الاقتباس طويل جدًا.',
   'Working…': 'جارٍ التنفيذ…',
   'Adding…': 'جارٍ الإضافة…',

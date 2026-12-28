@@ -17,6 +17,8 @@ import {
   X
 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
+import { Sheet } from './organize'
+import { UpdateControls, type useUpdates } from './updates'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { change, prefs, setFont, t, type Preferences } from './preferences'
 
@@ -242,12 +244,16 @@ export function Guide({ close, importBook }: { close: () => void; importBook: ()
   )
 }
 export function Settings({
+  focusUpdates,
+  updates,
   p,
   close,
   inspect,
   backup,
   guide
 }: {
+  updates: ReturnType<typeof useUpdates>
+  focusUpdates: boolean
   p: Preferences
   close: () => void
   inspect: () => Promise<{ books: number; recovery: number; count: number }>
@@ -257,8 +263,10 @@ export function Settings({
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof inspect>>>()
   const [message, notify] = useState('')
   const [fontError, fail] = useState('')
+  const [licenses, showLicenses] = useState('')
   useEffect(() => {
-    window.scrollTo(0, 0)
+    if (focusUpdates) document.getElementById('app-version')?.closest('section')?.scrollIntoView()
+    else window.scrollTo(0, 0)
     void inspect()
       .then(setUsage)
       .catch(() => notify(t('Storage details unavailable.', 'تعذّر عرض تفاصيل التخزين.')))
@@ -442,6 +450,44 @@ export function Settings({
             )}
         </p>
       </Group>
+      {native && (
+        <Group icon={<HardDrive />} title={t('App updates', 'تحديثات التطبيق')}>
+          <UpdateControls updates={updates} auto={p.updates} />
+        </Group>
+      )}
+      <button
+        className="pref-line"
+        onClick={async () => {
+          try {
+            const file = await fetch('/third-party.txt')
+            if (!file.ok) throw Error()
+            showLicenses(await file.text())
+          } catch {
+            notify(t('Notices unavailable.', 'الإشعارات غير متاحة.'))
+          }
+        }}
+      >
+        {t('Open source licenses', 'تراخيص المصادر المفتوحة')}
+        <ChevronRight />
+      </button>
+      {licenses && (
+        <Sheet
+          title={t('Open source licenses', 'تراخيص المصادر المفتوحة')}
+          close={() => showLicenses('')}
+        >
+          <pre
+            dir="ltr"
+            style={{
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              fontSize: 13,
+              textAlign: 'left'
+            }}
+          >
+            {licenses}
+          </pre>
+        </Sheet>
+      )}
       <div className="prefs-end">
         <BookOpen size={18} /> Interleaf · Android
       </div>

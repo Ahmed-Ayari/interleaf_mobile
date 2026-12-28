@@ -1,4 +1,5 @@
 import { useReadingTime } from './readingTime'
+import { useUpdates } from './updates'
 import { Settings2 } from 'lucide-react'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Settings, Guide } from './Settings'
@@ -251,8 +252,36 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   const [family, face] = useState(localStorage.getItem('family') || 'serif')
   const [spacing, leading] = useState(Number(localStorage.getItem('leading')) || 1.65)
   const [margin, inset] = useState(Number(localStorage.getItem('margin')) || 6)
+  const [layout, setLayout] = useState(() => localStorage.getItem('pageLayout') || 'auto')
+  const [area, setArea] = useState({ width: 0, height: 0 })
+  const [reflowable, setReflowable] = useState(false)
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(
+      ([
+        {
+          contentRect: { width, height }
+        }
+      ]) => setArea({ width, height })
+    )
+    observer.observe(host.current!)
+    return () => observer.disconnect()
+  }, [])
+  const supportsSpread =
+    reflowable &&
+    area.width > area.height &&
+    area.height >= 360 &&
+    area.width >= Math.max(760, size * 36)
+  const spread = supportsSpread && layout !== 'single' && (layout === 'double' || area.width >= 900)
+  useLayoutEffect(() => {
+    const renderer = view.current?.renderer
+    if (!renderer || !reflowable || !area.width) return
+    renderer.setAttribute('max-column-count', spread ? '2' : '1')
+    renderer.setAttribute('gap', (spread ? margin : margin * 2) + '%')
+    // Foliate divides the available width by the maximum line width.
+    renderer.setAttribute('max-inline-size', Math.ceil(area.width / (spread ? 2 : 1)) + 'px')
+    renderer.render?.()
+  }, [area, spread, margin, reflowable])
   function style(v: ReturnType<typeof viewElement>, s: number, dark = night) {
-    v.renderer.setAttribute('gap', margin * 2 + '%')
     v.renderer.setStyles?.(
       (fontURL.current ? `@font-face{font-family:UserFont;src:url("${fontURL.current}")}` : '') +
         `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
@@ -262,7 +291,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   }
   useEffect(() => {
     if (view.current?.renderer) style(view.current, size)
-  }, [family, size, spacing, margin, night, paper])
+  }, [family, size, spacing, night, paper])
   useLayoutEffect(() => {
     let stopped = false
     let disconnect: (() => void) | undefined
@@ -336,7 +365,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         })
       })
       disconnect = connectTurns(v.renderer, host.current!)
-      v.renderer.setAttribute('max-column-count', '1')
+      setReflowable(v.renderer.localName === 'foliate-paginator')
       v.renderer.setAttribute('margin', '8px')
       style(v, size)
       v.addEventListener('relocate', (e) => {
@@ -373,6 +402,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     <article
       data-paper={paper}
       data-immersive={native || undefined}
+      data-spread={spread || undefined}
       className={(night ? 'night ' : '') + (hidden && !editing ? 'quiet' : '')}
     >
       {selection && !editing && !panel && (
@@ -444,6 +474,39 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             {t('Done')}
           </button>
           <h2 id="style-heading">{t('Reading style')}</h2>
+          {reflowable && (supportsSpread || layout === 'double') && (
+            <fieldset>
+              <legend>{t('Page layout', 'تخطيط الصفحات')}</legend>
+              <div className="speed">
+                {[
+                  ['auto', t('Auto', 'تلقائي')],
+                  ['single', t('One page', 'صفحة واحدة')],
+                  ['double', t('Two pages', 'صفحتان')]
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={layout === key}
+                    disabled={key === 'double' && !supportsSpread}
+                    onClick={() => {
+                      setLayout(key)
+                      localStorage.setItem('pageLayout', key)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {!supportsSpread && (
+                <p>
+                  {t(
+                    'Using one page until the window is wide enough.',
+                    'تُعرض صفحة واحدة حتى تتسع النافذة.'
+                  )}
+                </p>
+              )}
+            </fieldset>
+          )}
           <fieldset>
             <legend>{t('Page turn')}</legend>
             <div className="speed">
@@ -679,7 +742,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
 
 function App() {
   const p = usePreferences(),
-    [preferences, configure] = useState(false)
+    [preferences, configure] = useState<boolean | 'updates'>(false)
   const [books, set] = useState<Book[]>([]),
     [active, open] = useState<Book>(),
     [query, search] = useState(''),
@@ -697,6 +760,10 @@ function App() {
   const [detail, show] = useState<string>()
   const selected = books.find((b) => b.id === detail)
   const [tab, go] = useState('Home')
+  const updates = useUpdates(
+    p.updates,
+    ready && tab === 'Home' && !active && !detail && !preferences && !editingBook && !data && !busy
+  )
   const [limit, showMore] = useState(48)
   useEffect(() => showMore(48), [query, filter, shelf, order])
   useEffect(() => {
@@ -951,6 +1018,8 @@ function App() {
   if (preferences)
     return (
       <Settings
+        focusUpdates={preferences === 'updates'}
+        updates={updates}
         p={p}
         close={() => configure(false)}
         inspect={async () => {
@@ -1014,35 +1083,39 @@ function App() {
             <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
           </button>
         </header>
-        <Cover book={selected} />
-        <h2>{selected.title}</h2>
-        <span dir="auto">
-          {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
-        </span>
-        <button className="edit-book" onClick={() => editor(true)}>
-          {t('Edit book')} · {t(stateOf(selected))}
-          {selected.shelf ? ' · ' + selected.shelf : ''}
-        </button>
-        <div className="stars">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              aria-pressed={selected.rating === n}
-              aria-label={n + t(n === 1 ? ' star' : ' stars', ' نجوم')}
-              onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
-            >
-              <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
+        <div className="book-overview">
+          <Cover book={selected} />
+          <div>
+            <h2>{selected.title}</h2>
+            <span dir="auto">
+              {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
+            </span>
+            <button className="edit-book" onClick={() => editor(true)}>
+              {t('Edit book')} · {t(stateOf(selected))}
+              {selected.shelf ? ' · ' + selected.shelf : ''}
             </button>
-          ))}
+            <div className="stars">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={selected.rating === n}
+                  aria-label={n + t(n === 1 ? ' star' : ' stars', ' نجوم')}
+                  onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
+                >
+                  <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
+                </button>
+              ))}
+            </div>
+            {!selected.manual && (
+              <button className="add" onClick={() => open(selected)}>
+                <BookOpen size={19} />
+                {selected.cfi
+                  ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
+                  : t('Start reading')}
+              </button>
+            )}
+          </div>
         </div>
-        {!selected.manual && (
-          <button className="add" onClick={() => open(selected)}>
-            <BookOpen size={19} />
-            {selected.cfi
-              ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
-              : t('Start reading')}
-          </button>
-        )}
         <h3>{t('From your journal')}</h3>
         <Notes books={[selected]} save={save} open={open} detail />
         <Similar books={books} book={selected} show={show} />
@@ -1077,7 +1150,7 @@ function App() {
                   : b.time - a.time
           )
   return (
-    <main>
+    <main data-tab={tab}>
       {editingBook && (
         <BookEditor
           shelves={shelves}
@@ -1167,6 +1240,12 @@ function App() {
         />
       </header>
       {error && <p role="alert">{t(error)}</p>}
+      {tab === 'Home' && updates.status.version && (
+        <button className="pref-line" onClick={() => configure('updates')}>
+          {t('Update ready · Open Settings', 'التحديث جاهز · افتح الإعدادات')}{' '}
+          {updates.status.version}
+        </button>
+      )}
       {tab === 'Discover' ? (
         <Discover
           books={books}
@@ -1182,29 +1261,37 @@ function App() {
         </>
       ) : (
         <>
-          {tab === 'Home' && p.featured && latest && !query && (
-            <button className="hero" onClick={() => open(latest)}>
-              <Cover book={latest} />
-              <div>
-                <small>{t(latest.cfi ? 'CONTINUE READING' : 'FEATURED READ')}</small>
-                <h2>{latest.title}</h2>
-                <span>
-                  {latest.author === 'Unknown author' ? t(latest.author) : latest.author}
-                  {latest.cfi ? ' · ' + Math.round((latest.fraction || 0) * 100) + '%' : ''}
-                </span>
-                {latest.cfi && <progress max={1} value={latest.fraction || 0} />}
-                <b>
-                  {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
-                </b>
-              </div>
-            </button>
-          )}
-          {tab === 'Home' && p.activity && <Activity />}
-          {tab === 'Home' && p.guide && (
-            <Guide
-              close={() => change({ guide: false })}
-              importBook={() => picker.current?.click()}
-            />
+          {tab === 'Home' && (
+            <div className="home-overview">
+              {p.featured && latest && !query && (
+                <button className="hero" onClick={() => open(latest)}>
+                  <Cover book={latest} />
+                  <div>
+                    <small>{t(latest.cfi ? 'CONTINUE READING' : 'FEATURED READ')}</small>
+                    <h2>{latest.title}</h2>
+                    <span>
+                      {latest.author === 'Unknown author' ? t(latest.author) : latest.author}
+                      {latest.cfi ? ' · ' + Math.round((latest.fraction || 0) * 100) + '%' : ''}
+                    </span>
+                    {latest.cfi && <progress max={1} value={latest.fraction || 0} />}
+                    <b>
+                      {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
+                    </b>
+                  </div>
+                </button>
+              )}
+              {(p.activity || p.guide) && (
+                <div className="home-side">
+                  {p.activity && <Activity />}
+                  {p.guide && (
+                    <Guide
+                      close={() => change({ guide: false })}
+                      importBook={() => picker.current?.click()}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {tab === 'Home' && !p.guide && !p.featured && !p.activity && !p.shelf && (
             <button onClick={() => configure(true)}>{t('Customize home', 'تخصيص الرئيسية')}</button>

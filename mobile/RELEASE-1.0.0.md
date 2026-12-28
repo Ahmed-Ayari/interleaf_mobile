@@ -1,4 +1,4 @@
-# Interleaf for Android 1.0.0 beta
+# Interleaf for Android 1.0.0
 
 Interleaf is a standalone EPUB reader for Android 7.0 and later. Your library, progress, highlights and reading journal stay on your device. No account or desktop installation is required.
 
@@ -10,6 +10,9 @@ For native EPUBs of 16 MiB or larger, the reader now loads individual byte range
 
 ## Try it
 
+- Use **Library → Add manually → Scan ISBN** to fill the ISBN from the live camera without taking a photo.
+- On a wide screen, choose **Aa → Page layout** for automatic, one-page or two-page reading. The reader adapts when the window narrows.
+
 - Install the signed `Interleaf-1.0.0.apk` on Android. The AAB is for distribution tooling.
 - Start with a sample or import a DRM-free EPUB. Tap the page for reading controls.
 - Use Discover to search Open Library. Saving a result adds metadata only.
@@ -20,9 +23,13 @@ For native EPUBs of 16 MiB or larger, the reader now loads individual byte range
 
 The release uses a different signing certificate. Android cannot update the debug installation in place. Export a library backup to a safe location outside the app and verify it before removing any installation. Uninstalling deletes local data. Backups exclude reading time, settings and custom fonts.
 
-## Beta limitations
+## Updates
 
-Performance on large illustrated books varies by device. Reminder delivery can be delayed by Android battery management. The debug build was tested on a Galaxy A52s running Android 14. A clean signed install on an Android 15 emulator restored an exported debug library, including an EPUB, reading progress and journal entries. The Galaxy A52s passed physical ISBN capture and a spoken TalkBack check in Settings. Other physical devices and full-app spoken navigation remain untested.
+The signed GitHub APK checks for stable releases on unmetered connections. **Settings → App updates** provides manual checks and an automatic update switch. Android may ask you to allow Interleaf as an installation source or confirm the installation. On supported Android 12 and later devices, a verified update can install when you put Interleaf in the background from Home. Keep the same signing identity for updates.
+
+## Known limitations
+
+Performance on large illustrated books varies by device. Android battery management can delay reminders. The Galaxy A52s and Tab S7 FE were tested on Android 14. Full-app spoken navigation remains unverified. Automatic installation passed an isolated Android 15 test with a simulated release feed. A public version-to-version upgrade still needs verification.
 
 APK signing certificate SHA-256
 

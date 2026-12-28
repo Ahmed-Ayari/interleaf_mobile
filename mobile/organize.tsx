@@ -1,4 +1,5 @@
 import { t, prefs } from './preferences'
+import { IsbnScanner } from './IsbnScanner'
 import { SearchField } from './SearchField'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import { X, Pencil, BookOpen, ChevronRight } from 'lucide-react'
@@ -119,39 +120,36 @@ export function BookEditor({
   )
   const [busy, wait] = useState(false),
     [error, warn] = useState('')
-  async function photo(file: File, scan: boolean) {
+  const [scanning, scan] = useState(false)
+  const [found, detected] = useState(false)
+  async function photo(file: File) {
     wait(true)
     warn('')
     try {
       const bitmap = await createImageBitmap(file)
       const canvas = document.createElement('canvas')
-      canvas.width = scan ? Math.min(bitmap.width, 1800) : 320
-      canvas.height = scan
-        ? Math.min(2200, Math.round((canvas.width * bitmap.height) / bitmap.width))
-        : 470
+      canvas.width = 320
+      canvas.height = 470
       const ctx = canvas.getContext('2d')!
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
       bitmap.close()
-      if (!scan) {
-        edit((old) => ({ ...old, cover: canvas.toDataURL('image/jpeg', 0.84) }))
-        return
-      }
-      const { BrowserMultiFormatReader } = await import('@zxing/library')
-      const isbn = (
-        await new BrowserMultiFormatReader().decodeFromImageUrl(canvas.toDataURL())
-      ).getText()
-      if (!/^97[89]\d{10}$/.test(isbn)) throw Error()
-      edit((old) => ({ ...old, isbn }))
+      edit((old) => ({ ...old, cover: canvas.toDataURL('image/jpeg', 0.84) }))
     } catch {
-      warn(
-        scan
-          ? 'No ISBN found. Use a clear, horizontal barcode photo or enter it manually.'
-          : 'Cannot open this image.'
-      )
+      warn('Cannot open this image.')
     } finally {
       wait(false)
     }
   }
+  if (scanning)
+    return (
+      <IsbnScanner
+        finish={(isbn) => {
+          if (isbn) edit((old) => ({ ...old, isbn }))
+          detected(!!isbn)
+          scan(false)
+        }}
+      />
+    )
   return (
     <Sheet title={book ? 'Edit book' : 'Add book'} close={close}>
       <form
@@ -196,22 +194,27 @@ export function BookEditor({
         </datalist>
         <label>
           {t('ISBN')}
-          <input value={b.isbn || ''} onChange={(e) => edit({ ...b, isbn: e.target.value })} />
+          <input
+            dir="ltr"
+            inputMode="numeric"
+            value={b.isbn || ''}
+            onChange={(e) => {
+              detected(false)
+              edit({ ...b, isbn: e.target.value })
+            }}
+          />
         </label>
         <div className="actions">
-          <label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              warn('')
+              scan(true)
+            }}
+          >
             {t('Scan ISBN')}
-            <input
-              hidden
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) void photo(f, true)
-              }}
-            />
-          </label>
+          </button>
           <label>
             {t('Change cover')}
             <input
@@ -220,11 +223,16 @@ export function BookEditor({
               accept="image/*"
               onChange={(e) => {
                 const f = e.target.files?.[0]
-                if (f) void photo(f, false)
+                if (f) void photo(f)
               }}
             />
           </label>
         </div>
+        {found && (
+          <p role="status">
+            {t('ISBN detected', 'تم اكتشاف رقم الكتاب')} · <bdi>{b.isbn}</bdi>
+          </p>
+        )}
         {error && <p role="alert">{t(error)}</p>}
         <div className="actions">
           {book && remove && (

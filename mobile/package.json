@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node smoke.mjs && node phase-test.mjs && node ui-test.mjs && node settings-test.mjs && node discovery-test.mjs && node accessibility-test.mjs && node page-space-test.mjs && node arabic-test.mjs",
-    "build": "node samples.mjs && tsc --noEmit && vite build",
-    "dev": "node samples.mjs && vite",
+    "test": "node smoke.mjs && node phase-test.mjs && node ui-test.mjs && node settings-test.mjs && node discovery-test.mjs && node accessibility-test.mjs && node page-space-test.mjs && node arabic-test.mjs && node scanner-test.mjs && node tablet-test.mjs",
+    "build": "node samples.mjs && node notices.mjs && tsc --noEmit && vite build",
+    "dev": "node samples.mjs && node notices.mjs && vite",
     "android": "npm run build && cap sync android",
     "test:compatibility": "node compatibility-test.mjs"
   },

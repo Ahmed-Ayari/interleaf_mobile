@@ -1,6 +1,6 @@
 # Interleaf for Android
 
-**Status** · Phases 1–9 implemented. Phase 10 beta validation is in progress.
+**Status** · Phases 1–9 implemented. Phase 10 release candidate 1.0.0 (build 2) is prepared for review.
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
 
@@ -14,15 +14,17 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 
 - [x] Phases 1–3 · Standalone Android shell, local imports, library, reader, favorites, notes, basic statistics, Open Library catalogue, full-screen mode and adjustable turns.
 - [x] Phase 4 · Contents and chapter jumps, in-book search, draggable progress, estimated remaining time, Literata and Atkinson fonts, paper colors, selected-text lookup through Wiktionary, highlight editing in the journal, orientation lock and keep-awake options.
-- [x] Phase 5 · Manual records, one named shelf per book, reading status, filters, sorting, cover and metadata editing, ISBN recognition from a barcode photo, confirmed deletion, Android Open with for EPUB content URIs and chunked fingerprinting. Imports are capped at 300 MiB.
+- [x] Phase 5 · Manual records, one named shelf per book, reading status, filters, sorting, cover and metadata editing, live on-device ISBN scanning with manual entry, confirmed deletion, Android Open with for EPUB content URIs and chunked fingerprinting. Imports are capped at 300 MiB.
 - [x] Phase 5 · Manual backup, validated restore of missing records and a rolling local recovery snapshot. The archive includes book records, covers, EPUBs and journal entries. It excludes device settings and activity history.
 - [x] Phase 6 · Entry editing and deletion, highlight recoloring, per-book reviews, standalone book notes, Markdown formatting controls and rendered preview, tags, journal search, quote PNG sharing and Markdown export.
 - [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
 - [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
 - [x] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Arabic dialogs and reader controls passed narrow-screen tests. Android 15 delivered a daily reminder and scheduled the next day. Both system bars hid during reading and returned on exit. Arabic coverage remains partial.
-- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. On the A52s, the tester confirmed clear, ordered TalkBack announcements in Settings after the label update. Broader spoken navigation and another physical Android device remain unverified.
+- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. On the A52s, the tester confirmed clear, ordered TalkBack announcements in Settings after the label update. On a Galaxy Tab S7 FE running Android 14, the debug build filled the ISBN from a live rear camera stream and stopped the camera automatically. All four tabs fit in landscape. The sample reader advanced from 32% to 65% and returned to 32%. Android Back restored both system bars. Broader spoken navigation remains unverified.
 
 ## How to use this build
+
+On wide screens the shelf adapts to the window and collection size. Home places reading activity beside the featured book. On the Galaxy Tab S7 FE, the four tabs filled the 1,204 CSS pixel landscape viewport. The reflowable reader measured 485 CSS pixels per column in two-page mode and 900 in one-page mode. Browser tests cover resizing to portrait and restoring the saved spread.
 
 1. In a book, tap the page to reveal controls. Open the list icon for chapters and text search. Drag the bottom slider to move through the book. Open Aa for paper, fonts, orientation, screen and motion options.
 2. In Library, use Add manually for a printed book or Import for an EPUB. Open book details and choose Edit book to change the cover, status or shelf. Delete requires confirmation.
@@ -35,8 +37,10 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Chrome mobile tests cover reading, swipe recovery, search, chapter and percentage jumps, manual books, shelves, reviews, tagged notes, editing, PNG and Markdown downloads, deletion, invalid archive handling and restoration with temporary data.
 - [x] Android 15 accepted a 299 MiB synthetic EPUB from Files. The signed build rendered its chapter immediately after import. Large native EPUBs now load by byte range. Across four cold launches of the signed update, the chapter was visible two seconds after tapping Resume. The debug build applied KEEP_SCREEN_ON and held portrait until orientation lock was disabled.
 - [x] A printed book barcode populated a 13-digit ISBN using the A52s camera. Android 15 offered Quick Share, Drive and Gmail for a CSV export. No file was sent. With charging override disabled and a 15-second timeout, the emulator stayed awake for 19 seconds and released the wake flag on exit.
-- [x] Release lint reported zero errors and two warnings after starter resource cleanup. The remaining notices concern a Gradle update and generated Cordova configuration.
-- [ ] Test restore on a second device and profile large libraries. A single local recovery copy is not a substitute for an exported backup.
+- [x] Release lint reported zero errors and one warning for generated Cordova configuration. The npm production audit reported no known vulnerabilities.
+- [x] An isolated Tab S7 FE browser preview restored and exported three synthetic books. The signed Android 15 emulator restored all three from that archive. The tablet displayed the first 48 items from a 3,000-record library in 128 ms in one browser run and filtered to the last record.
+- [x] The Android 15 emulator retained its existing library during the signed upgrade from build 1 to build 2. An isolated app with a local feed automatically updated from 1.0.0 to 1.0.1 after source permission. The signed app reported no public stable release, as expected before publication.
+- [ ] Confirm a public GitHub update when a newer stable version is published. Complete broader TalkBack and extended battery checks on physical hardware.
 - [ ] Desktop snapshot interoperability, additional recovery history and production release checks remain open. Rich formatting uses Markdown with a preview, not a WYSIWYG editor. No cloud synchronization is planned for this milestone.
 
 ## Build and checks

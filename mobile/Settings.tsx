@@ -25,10 +25,12 @@ const native = Capacitor.isNativePlatform()
 function Group({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <section className="pref-group">
-      <h3>
-        {icon}
+      <h2>
+        <span aria-hidden="true" style={{ display: 'contents' }}>
+          {icon}
+        </span>
         {title}
-      </h3>
+      </h2>
       {children}
     </section>
   )
@@ -274,7 +276,7 @@ export function Settings({
     <main className="preferences">
       <header>
         <button aria-label={t('Back')} onClick={close}>
-          <ArrowLeft />
+          <ArrowLeft aria-hidden="true" />
         </button>
         <h1>{t('Settings')}</h1>
       </header>
@@ -287,8 +289,19 @@ export function Settings({
               ['System', Monitor]
             ] as const
           ).map(([key, Icon]) => (
-            <button key={key} aria-pressed={p.theme === key} onClick={() => change({ theme: key })}>
-              <Icon size={18} />
+            <button
+              key={key}
+              aria-label={
+                key === 'System'
+                  ? t('System theme', 'اتباع مظهر النظام')
+                  : key === 'Light'
+                    ? t('Light theme', 'المظهر الفاتح')
+                    : t('Dark theme', 'المظهر الداكن')
+              }
+              aria-pressed={p.theme === key}
+              onClick={() => change({ theme: key })}
+            >
+              <Icon aria-hidden="true" size={18} />
               {t(key)}
             </button>
           ))}
@@ -299,12 +312,12 @@ export function Settings({
             {['Black', 'Clay', 'Indigo', 'Berry'].map((accent) => (
               <button
                 key={accent}
-                aria-label={t(accent)}
+                aria-label={t(accent) + ' · ' + t('Accent color', 'لون التمييز')}
                 aria-pressed={p.accent === accent}
                 data-color={accent}
                 onClick={() => change({ accent })}
               >
-                <i>{accent === p.accent && <Check size={17} />}</i>
+                <i aria-hidden="true">{accent === p.accent && <Check size={17} />}</i>
               </button>
             ))}
           </div>
@@ -358,7 +371,7 @@ export function Settings({
             {t('Remove', 'إزالة')}
           </button>
         )}
-        <p role="status">
+        <p role={fontError ? 'alert' : undefined}>
           {fontError ||
             t(
               'TTF, OTF, WOFF or WOFF2. Importing replaces your custom font and selects it in the reader.',

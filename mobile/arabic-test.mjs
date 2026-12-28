@@ -29,17 +29,17 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await tap('Settings')
   await page.locator('select').selectOption('ar')
+  await page.getByRole('button', { name: 'المظهر الداكن', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'أسود · لون التمييز', exact: true }).waitFor()
   await tap('رجوع')
   await tap('المكتبة')
   await tap('نسخ احتياطي')
   await check('backup')
-  await page
-    .getByLabel('ملف الاستعادة')
-    .setInputFiles({
-      name: 'error.interleaf',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from('bad')
-    })
+  await page.getByLabel('ملف الاستعادة').setInputFiles({
+    name: 'error.interleaf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('bad')
+  })
   await page.getByText(/فشلت الاستعادة/).waitFor()
   await tap('إغلاق')
   await tap('إضافة يدوية')
@@ -47,6 +47,7 @@ try {
   await page.getByLabel('العنوان', { exact: true }).fill('قصص')
   await page.locator('dialog select').selectOption('Finished')
   await tap('حفظ الكتاب')
+  await page.getByText('مؤلف غير معروف', { exact: true }).first().waitFor()
   await page
     .getByText(/أنهيته/)
     .first()

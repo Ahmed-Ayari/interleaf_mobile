@@ -28,7 +28,7 @@ or install the signed APK if you have a copy from the maintainer.
 - **Discover** recommends unread titles from your collection. Open Library searches can add book details to your reading list. Import an EPUB separately to read the book.
 - **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
 - **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.
-- **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts. Some messages remain in English.
+- **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts, localized journal exports and right-aligned quote cards.
 
 ## Back up before switching builds
 

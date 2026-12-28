@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import type { Book } from './main'
+import { t, prefs } from './preferences'
 
 export const maxSize = 300 * 1024 * 1024
 export async function fingerprint(file: Blob) {
@@ -45,6 +46,36 @@ function nativePath(id: string) {
   if (!/^[0-9a-f]{64}$/.test(id)) throw Error('Invalid file id')
   return { path: 'epubs/' + id + '.epub', directory: Directory.Data }
 }
+// Foliate's ZIP reader requests slices by byte offset. Keep full files for
+// exports, but don't transfer hundreds of MiB just to render a chapter.
+export async function readerSource(id: string) {
+  const opt = nativePath(id)
+  const { size } = await Filesystem.stat(opt)
+  if (!size || size > maxSize) throw Error('Invalid EPUB size')
+  if (size < 16 * 1024 * 1024) return readEpubFile(opt)
+  const slice = (start = 0, end = size) => {
+    const clamp = (n: number) => (n < 0 ? Math.max(0, size + n) : Math.min(size, n))
+    const first = clamp(start)
+    const last = Math.max(first, clamp(end))
+    return {
+      size: last - first,
+      async arrayBuffer() {
+        const bytes = new Uint8Array(last - first)
+        for (let offset = first; offset < last; offset += 786432) {
+          const length = Math.min(786432, last - offset)
+          const { data } = await Filesystem.readFile({ ...opt, offset, length })
+          if (typeof data !== 'string') throw Error('Invalid EPUB data')
+          const raw = atob(data)
+          if (raw.length !== length) throw Error('Incomplete EPUB')
+          for (let i = 0; i < length; i++) bytes[offset - first + i] = raw.charCodeAt(i)
+        }
+        return bytes.buffer
+      }
+    }
+  }
+  return { name: id + '.epub', type: 'application/epub+zip', slice, ...slice() }
+}
+
 export async function readEpubFile(opt: { path: string; directory: Directory }) {
   const { uri } = await Filesystem.getUri(opt)
   const { size } = await Filesystem.stat(opt)
@@ -164,8 +195,8 @@ export function markdown(books: Book[]) {
     .map((b) =>
       [
         '# ' + b.title,
-        b.author,
-        b.review ? '## Review\n\n' + b.review : '',
+        b.author === 'Unknown author' ? t(b.author) : b.author,
+        b.review ? '## ' + t('Review', 'مراجعة') + '\n\n' + b.review : '',
         ...(b.places || []).map((p) =>
           [
             '## ' +
@@ -173,7 +204,7 @@ export function markdown(books: Book[]) {
               ' · ' +
               Math.round(p.fraction * 100) +
               '%',
-            p.text || 'Bookmark',
+            p.text || t('Bookmark', 'إشارة مرجعية'),
             p.tags
           ]
             .filter(Boolean)
@@ -191,11 +222,14 @@ export async function quoteCard(text: string, b: Book) {
   canvas.width = 1080
   canvas.height = 1350
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#173e32'
+  ctx.fillStyle = '#000000'
   ctx.fillRect(0, 0, 1080, 1350)
   ctx.fillStyle = '#e0c886'
   ctx.font = '160px Georgia,serif'
-  ctx.fillText('“', 90, 206)
+  const rtl = prefs().language === 'ar'
+  ctx.direction = rtl ? 'rtl' : 'ltr'
+  const x = rtl ? 980 : 100
+  ctx.fillText('“', x, 206)
   ctx.fillStyle = '#fff5de'
   let lines: string[] = []
   for (let size = 66; size >= 28; size -= 2) {
@@ -208,16 +242,16 @@ export async function quoteCard(text: string, b: Book) {
       else lines.push(word)
     }
     if (lines.length * size * 1.35 <= 840) {
-      lines.forEach((v, i) => ctx.fillText(v, 100, 276 + i * size * 1.35, 880))
+      lines.forEach((v, i) => ctx.fillText(v, x, 276 + i * size * 1.35, 880))
       break
     }
     if (size === 28) throw Error('Select a shorter quote')
   }
   ctx.font = '40px Georgia,serif'
   ctx.fillStyle = '#e0c886'
-  ctx.fillText(b.title, 100, 1160, 880)
+  ctx.fillText(b.title, x, 1160, 880)
   ctx.font = '32px sans-serif'
-  ctx.fillText(b.author, 100, 1220, 880)
+  ctx.fillText(b.author === 'Unknown author' ? t(b.author) : b.author, x, 1220, 880)
   const png = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((v) => (v ? resolve(v) : reject()))
   )

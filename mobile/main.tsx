@@ -8,6 +8,7 @@ import { SearchField } from './SearchField'
 import { BookEditor, Notes, stateOf, Sheet } from './organize'
 import {
   readNative,
+  readerSource,
   readEpubFile,
   storeNative,
   eraseNative,
@@ -134,7 +135,7 @@ async function library(): Promise<Book[]> {
 const viewElement = () =>
   document.createElement('foliate-view') as HTMLElement &
     Navigation & {
-      open(file: File): Promise<void>
+      open(file: File | Awaited<ReturnType<typeof readerSource>>): Promise<void>
       init(options: object): Promise<void>
       getCFI(index: number, range: Range): string
       addAnnotation(a: { value: string; color: string }): Promise<unknown>
@@ -275,7 +276,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               type: 'application/epub+zip'
             })
           : book.onDisk
-            ? importedFiles.get(book) ?? (await readNative(book.id))
+            ? (importedFiles.get(book) ?? (await readerSource(book.id)))
             : await (await db).get('files', book.id)
       if (stopped) return
       if (prefs().font) {
@@ -1188,7 +1189,7 @@ function App() {
                 <small>{t(latest.cfi ? 'CONTINUE READING' : 'FEATURED READ')}</small>
                 <h2>{latest.title}</h2>
                 <span>
-                  {latest.author}
+                  {latest.author === 'Unknown author' ? t(latest.author) : latest.author}
                   {latest.cfi ? ' · ' + Math.round((latest.fraction || 0) * 100) + '%' : ''}
                 </span>
                 {latest.cfi && <progress max={1} value={latest.fraction || 0} />}

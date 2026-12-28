@@ -6,6 +6,8 @@ Interleaf is a standalone EPUB reader for Android 7.0 and later. Your library, p
 
 Night mode now uses pure black. Reading controls overlay the page so more text fits without shifting when controls appear. Arabic dialogs fit narrow screens. Android verifies imported EPUBs against their content hash.
 
+For native EPUBs of 16 MiB or larger, the reader now loads individual byte ranges when reopening a book. The Android 15 emulator reopened a 299 MiB test book across four cold launches. Settings has more descriptive spoken controls. Arabic journal exports and quote cards now use localized labels and alignment.
+
 ## Try it
 
 - Install the signed `Interleaf-1.0.0.apk` on Android. The AAB is for distribution tooling.
@@ -20,7 +22,7 @@ The release uses a different signing certificate. Android cannot update the debu
 
 ## Beta limitations
 
-Large EPUBs near the 300 MiB limit can take more than 30 seconds to reopen. Arabic translation is partial. Reminder delivery can be delayed by Android battery management. The debug build was tested on a Galaxy A52s running Android 14. A clean signed install on an Android 15 emulator restored an exported debug library, including an EPUB, reading progress and journal entries. More physical devices and spoken screen reader feedback still need testing.
+Performance on large illustrated books varies by device. Reminder delivery can be delayed by Android battery management. The debug build was tested on a Galaxy A52s running Android 14. A clean signed install on an Android 15 emulator restored an exported debug library, including an EPUB, reading progress and journal entries. The Galaxy A52s passed physical ISBN capture and a spoken TalkBack check in Settings. Other physical devices and full-app spoken navigation remain untested.
 
 APK signing certificate SHA-256
 

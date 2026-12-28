@@ -121,7 +121,7 @@ export function Similar({
             <strong>{b.title}</strong>
             <span>
               {match(book, b) === 3 ? t('Same shelf', 'نفس الرف') : t('Same author', 'نفس المؤلف')}{' '}
-              · {b.author}
+              · {b.author === 'Unknown author' ? t(b.author) : b.author}
             </span>
           </div>
         </button>
@@ -218,7 +218,7 @@ export function Discover({
               <div>
                 <strong>{b.title}</strong>
                 <span>
-                  {b.author}
+                  {b.author === 'Unknown author' ? t(b.author) : b.author}
                   {reason ? ' · ' + reason : ''}
                 </span>
               </div>

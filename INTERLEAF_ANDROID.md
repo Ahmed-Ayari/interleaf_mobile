@@ -20,7 +20,7 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
 - [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
 - [x] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Arabic dialogs and reader controls passed narrow-screen tests. Android 15 delivered a daily reminder and scheduled the next day. Both system bars hid during reading and returned on exit. Arabic coverage remains partial.
-- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. TalkBack bound on the A52s. Verify spoken focus order and additional physical Android devices before publishing.
+- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. On the A52s, the tester confirmed clear, ordered TalkBack announcements in Settings after the label update. Broader spoken navigation and another physical Android device remain unverified.
 
 ## How to use this build
 
@@ -33,8 +33,9 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 
 - [x] Android debug build, installation and launch on a Galaxy A52s. Checked the library, manual-entry form, recovery control, reading controls and chapter navigation using bundled content.
 - [x] Chrome mobile tests cover reading, swipe recovery, search, chapter and percentage jumps, manual books, shelves, reviews, tagged notes, editing, PNG and Markdown downloads, deletion, invalid archive handling and restoration with temporary data.
-- [x] Android 15 accepted a 299 MiB synthetic EPUB from Files. The signed build rendered its chapter immediately after import. One cold reopen stayed on Opening for over 30 seconds. A second restart succeeded. The debug build applied KEEP_SCREEN_ON and held portrait until orientation lock was disabled.
-- [ ] Check camera ISBN capture, share destinations, sustained wake behavior and repeated near-limit opens on hardware. Release lint has 13 warnings and zero errors.
+- [x] Android 15 accepted a 299 MiB synthetic EPUB from Files. The signed build rendered its chapter immediately after import. Large native EPUBs now load by byte range. Across four cold launches of the signed update, the chapter was visible two seconds after tapping Resume. The debug build applied KEEP_SCREEN_ON and held portrait until orientation lock was disabled.
+- [x] A printed book barcode populated a 13-digit ISBN using the A52s camera. Android 15 offered Quick Share, Drive and Gmail for a CSV export. No file was sent. With charging override disabled and a 15-second timeout, the emulator stayed awake for 19 seconds and released the wake flag on exit.
+- [x] Release lint reported zero errors and two warnings after starter resource cleanup. The remaining notices concern a Gradle update and generated Cordova configuration.
 - [ ] Test restore on a second device and profile large libraries. A single local recovery copy is not a substitute for an exported backup.
 - [ ] Desktop snapshot interoperability, additional recovery history and production release checks remain open. Rich formatting uses Markdown with a preview, not a WYSIWYG editor. No cloud synchronization is planned for this milestone.
 

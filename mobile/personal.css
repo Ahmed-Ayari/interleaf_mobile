@@ -125,7 +125,7 @@ main > header {
   padding: 16px;
   margin: 16px 0;
 }
-.pref-group h3,
+.pref-group h2,
 .guide small,
 .prefs-end {
   display: flex;
@@ -135,12 +135,12 @@ main > header {
   margin: 0 0 10px;
   font-weight: 600;
 }
-.pref-group h3 {
+.pref-group h2 {
   font-size: 17px;
   letter-spacing: 0;
   text-transform: none;
 }
-.pref-group h3 svg {
+.pref-group h2 svg {
   width: 19px;
 }
 .preferences .pref-line,

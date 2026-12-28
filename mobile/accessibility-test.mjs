@@ -36,7 +36,7 @@ try {
     await tap(name)
     await check(name)
   }
-  await tap('Dark')
+  await tap('Dark theme')
   await check('dark')
   await page.locator('select').selectOption('ar')
   await check('Arabic')

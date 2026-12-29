@@ -201,8 +201,8 @@ export function Guide({ close, importBook }: { close: () => void; importBook: ()
     [
       t('Your first book', 'كتابك الأول'),
       t(
-        'Open a short read below or import a DRM-free EPUB. Your library stays on this device.',
-        'اقرأ قصة قصيرة أو استورد كتاب EPUB غير محمي. تبقى مكتبتك على هذا الجهاز.'
+        'Import a DRM-free EPUB or add a book manually. Your library stays on this device.',
+        'استورد كتاب EPUB غير محمي أو أضف كتابًا يدويًا. تبقى مكتبتك على هذا الجهاز.'
       )
     ],
     [
@@ -226,7 +226,7 @@ export function Guide({ close, importBook }: { close: () => void; importBook: ()
         <X size={18} />
       </button>
       <small>
-        <Leaf size={16} />
+        <Leaf className="brand-leaf" size={16} aria-hidden="true" />
         {t('GET STARTED', 'ابدأ هنا')} · {step + 1} / 3
       </small>
       <h2>{tips[step][0]}</h2>

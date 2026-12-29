@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-const server = await preview({ preview: { host: '127.0.0.1' } })
+const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({

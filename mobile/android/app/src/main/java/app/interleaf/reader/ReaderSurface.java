@@ -13,6 +13,14 @@ public class ReaderSurface extends Plugin {
     private boolean active;
 
     @PluginMethod
+    public void longPress(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            getBridge().getWebView().performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void update(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             boolean reading = call.getBoolean("active", false);
@@ -30,8 +38,11 @@ public class ReaderSurface extends Plugin {
                 }
                 active = true;
                 // Capacitor may pad the decor view around the camera cutout.
-                decor.setBackground(new android.graphics.drawable.ColorDrawable(
-                    call.getBoolean("night", false) ? 0xff000000 : 0xfffaf7ee));
+                String color = call.getString("pageColor", "");
+                if (color.matches("#[0-9a-fA-F]{6}")) {
+                    decor.setBackground(new android.graphics.drawable.ColorDrawable(
+                        android.graphics.Color.parseColor(color)));
+                }
             } else if (active) {
                 decor.setBackground(previous);
                 previous = null;

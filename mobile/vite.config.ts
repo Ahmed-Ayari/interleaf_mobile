@@ -106,4 +106,8 @@ function epubOnly(): Plugin {
   }
 }
 
-export default { plugins: [epubOnly()], optimizeDeps: { exclude: ['foliate-js'] } }
+export default {
+  publicDir: '.cache/public',
+  plugins: [epubOnly()],
+  optimizeDeps: { exclude: ['foliate-js'] }
+}

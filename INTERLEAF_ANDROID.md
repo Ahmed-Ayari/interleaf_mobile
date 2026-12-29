@@ -1,6 +1,6 @@
 # Interleaf for Android
 
-**Status** · [Interleaf 1.0.0](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.0) (Android build 2) is the first stable GitHub release. Deferred checks are tracked below.
+**Status** · [Interleaf 1.0.1](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.1) (Android build 3). The signed upgrade on the Galaxy A52s retained the three visible personal books and removed the sample titles from view. The Galaxy Tab S7 FE is reserved for automatic update testing. [Release notes](mobile/RELEASE-1.0.1.md).
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
 

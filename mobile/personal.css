@@ -79,7 +79,6 @@ main .fields input::placeholder {
 main .dock button[aria-current],
 main .heading button,
 main .days strong,
-main h1 svg,
 main .edit-book,
 main .activity button > svg,
 main .search-field > svg {
@@ -557,9 +556,7 @@ main .filters select {
   min-width: 0;
 }
 .home-overview,
-.home-side,
-.book-overview,
-.book-overview > div:not(.cover) {
+.home-side {
   display: contents;
 }
 article[data-spread] .pages::after {
@@ -595,24 +592,6 @@ article[data-spread] .pages::after {
   }
   main .hero .cover {
     width: min(32%, 180px);
-  }
-  main.detail .book-overview {
-    display: grid;
-    grid-template-columns: 2fr 3fr;
-    align-items: center;
-    gap: 4vw;
-    padding-block: 1.5vw;
-  }
-  main.detail .book-overview > div:not(.cover) {
-    display: block;
-    min-width: 0;
-  }
-  main.detail .book-overview .cover {
-    width: min(26vw, 36vh);
-    margin: 0 auto;
-  }
-  main.detail .book-overview h2 {
-    font-size: clamp(26px, 3vw, 44px);
   }
 }
 @media (min-width: 850px) {
@@ -720,5 +699,201 @@ article[data-spread] .pages::after {
     right: auto;
     left: auto;
     inset-inline-start: 0;
+  }
+}
+
+/* Book and journal share a row when both panes can fit. */
+main.detail {
+  padding-left: max(5%, env(safe-area-inset-left));
+  padding-right: max(5%, env(safe-area-inset-right));
+}
+.book-layout {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  margin-top: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.book-layout > div {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+}
+main.detail .book-layout .book-overview {
+  display: block;
+  padding: 20px 14px 6px;
+  background: linear-gradient(var(--wash), var(--panel) 65%);
+}
+main.detail .book-layout .cover {
+  margin: 0 auto 20px;
+  width: clamp(110px, 33vw, 175px);
+  box-shadow:
+    0 9px 16px #0002,
+    0 2px 4px #0002;
+}
+.book-state {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+main.detail .book-layout h2 {
+  margin: 6px 0;
+  font-size: clamp(1.45rem, 4vw, 2rem);
+  line-height: 1.2;
+}
+.book-overview span,
+.book-journal > p {
+  color: var(--sub);
+  line-height: 1.55;
+}
+.detail .stars {
+  display: flex;
+  margin: 6px auto;
+}
+.detail .stars button {
+  width: clamp(40px, 13vw, 48px);
+  min-height: 48px;
+}
+main.detail .book-overview .add {
+  margin: 0 auto 14px;
+  width: 100%;
+  justify-content: center;
+  min-height: 48px;
+}
+main.detail .book-overview > .book-tools,
+.book-journal > .actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+main.detail .book-overview > .book-tools {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+main.detail .book-tools button,
+main.detail .book-journal > .actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 2px;
+  min-height: 48px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  flex-wrap: wrap;
+}
+main.detail .book-tools .delete-book {
+  color: #b33030;
+}
+[data-mode='dark'] main.detail .book-tools .delete-book {
+  color: #ff9898;
+}
+.book-journal {
+  padding: 18px;
+  text-align: start;
+}
+.detail .book-journal h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+main.detail .book-journal > .actions button {
+  background: var(--wash);
+  border-radius: 14px;
+}
+.book-journal > .formatted {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 16px;
+  line-height: 1.65;
+  margin-block: 20px;
+}
+@media (min-width: 800px) {
+  .book-layout {
+    grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+    gap: 28px;
+  }
+  .book-journal {
+    padding: 26px;
+  }
+}
+
+[data-book-button] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-book-button] img {
+  pointer-events: none;
+}
+
+dialog.quick-actions {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 6px 28px #0003,
+    0 2px 5px #0001;
+}
+.quick-actions::backdrop {
+  background: #0002;
+}
+main .quick-actions button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 14px;
+  min-height: 48px;
+  font-size: 15px;
+  text-align: start;
+  color: inherit;
+  border-radius: 10px;
+}
+.quick-actions button svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.quick-actions button:is(:active, :hover, :focus-visible) {
+  background: var(--wash);
+}
+main .quick-actions .delete-book {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  color: #b33030;
+}
+[data-mode='dark'] main .quick-actions .delete-book {
+  color: #ff9898;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-actions[open] {
+    animation: quick-in 130ms ease-out;
+  }
+  @keyframes quick-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
   }
 }

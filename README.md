@@ -4,7 +4,7 @@ Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 an
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-**[Download Interleaf 1.0.0 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.0.0/Interleaf-1.0.0.apk)** · [Release notes](mobile/RELEASE-1.0.0.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
+**[Download Interleaf 1.0.1 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.0.1/Interleaf-1.0.1.apk)** · [Release notes](mobile/RELEASE-1.0.1.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
 <p align="center">
   <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
@@ -12,18 +12,29 @@ that inspired them. Your library stays on your device. No account or desktop app
   <img src="docs/screenshots/android/read.png" width="30%" alt="Low Tide open in the reader with text settings and a progress slider">
 </p>
 
+## Book controls
+
+Hold a cover to open quick actions. Tap once for book details, notes and reviews.
+
+<p align="center">
+  <img src="docs/screenshots/android/quick.png" width="30%" alt="Compact menu beside a library book">
+  <img src="docs/screenshots/android/details.png" width="30%" alt="Book details and journal">
+</p>
+
+Screenshots use test books. New libraries start empty.
+
 ## Start reading
 
-Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.0). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
+Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.1). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
 
-1. Open a sample on **Home** or tap **Import** to choose a DRM-free EPUB up to 300 MiB.
+1. New libraries start empty. Tap **Import** to choose a DRM-free EPUB up to 300 MiB.
 2. Swipe to turn pages. Tap the page to show controls, then **Aa** to adjust the font,
    spacing, paper color and page-turn animation.
 3. Select a passage to highlight it or add a note. Tap its **Journal** entry to return to the page.
 
 ## Explore your library
 
-- **Library** organizes books by shelf, status, rating and favorites. Add print books manually or tap **Scan ISBN** and center the printed barcode in the live camera guide. The number fills in automatically.
+- **Library** organizes books by shelf, status, rating and favorites. Add print books manually or tap **Scan ISBN** and center the printed barcode in the live camera guide. The number fills in automatically. Deleting a book removes its local copy, notes and review. A recovery snapshot may retain a copy.
 - **Discover** recommends unread titles from your collection. Open Library searches can add book details to your reading list. Import an EPUB separately to read the book.
 - **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
 - **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.

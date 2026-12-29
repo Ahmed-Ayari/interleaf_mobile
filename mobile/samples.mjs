@@ -1,6 +1,6 @@
 import { makeEpub } from '../tests/helpers/epub.ts'
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-mkdirSync('public/samples', { recursive: true })
+import { mkdirSync, writeFileSync } from 'node:fs'
+mkdirSync('.cache/test-dist/samples', { recursive: true })
 const stories = [
   [
     'North of June',
@@ -23,7 +23,7 @@ const stories = [
 ]
 stories.forEach(([title, ...parts], i) =>
   writeFileSync(
-    'public/samples/' + i + '.epub',
+    '.cache/test-dist/samples/' + i + '.epub',
     makeEpub({
       title,
       author: 'Interleaf',
@@ -31,6 +31,3 @@ stories.forEach(([title, ...parts], i) =>
     })
   )
 )
-mkdirSync('shared', { recursive: true })
-for (const name of ['epubContent.ts', 'foliate.ts'])
-  copyFileSync('../src/renderer/src/lib/' + name, 'shared/' + name)

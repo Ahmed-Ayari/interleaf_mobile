@@ -1,7 +1,7 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ preview: { host: '127.0.0.1' } })
+const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -62,7 +62,7 @@ try {
   await click('Library')
   await page.getByLabel('Shelf', { exact: true }).selectOption('Research')
   assert.equal(await page.locator('.item').count(), 1)
-  await page.locator('input[accept*="epub"]').setInputFiles('public/samples/2.epub')
+  await page.locator('input[accept*="epub"]').setInputFiles('.cache/test-dist/samples/2.epub')
   await page.waitForFunction(() => document.querySelector('footer')?.innerText === '31%')
   await click('Back to library')
   await click('Backup')

@@ -2,7 +2,7 @@ import { t, prefs } from './preferences'
 import { IsbnScanner } from './IsbnScanner'
 import { SearchField } from './SearchField'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
-import { X, Pencil, BookOpen, ChevronRight } from 'lucide-react'
+import { X, PenLine, NotebookPen, Pencil, BookOpen, ChevronRight } from 'lucide-react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { quoteCard, markdown, deliver } from './transfer'
@@ -236,21 +236,7 @@ export function BookEditor({
         {error && <p role="alert">{t(error)}</p>}
         <div className="actions">
           {book && remove && (
-            <button
-              type="button"
-              className="danger"
-              onClick={() => {
-                if (
-                  confirm(
-                    t(
-                      'Delete this book, its local EPUB and all its journal entries?',
-                      'هل تريد حذف الكتاب وملفه المحلي وكل ملاحظاته؟'
-                    )
-                  )
-                )
-                  remove(book)
-              }}
-            >
+            <button type="button" className="danger" onClick={() => remove(book)}>
               {t('Delete book')}
             </button>
           )}
@@ -320,6 +306,7 @@ export function Notes({
                 reviewing(true)
               }}
             >
+              <PenLine size={18} />
               {t(first.review ? 'Edit review' : 'Write review')}
             </button>
             <button
@@ -330,6 +317,7 @@ export function Notes({
                 })
               }
             >
+              <NotebookPen size={18} />
               {t('New note')}
             </button>
           </div>
@@ -358,13 +346,18 @@ export function Notes({
         </>
       )}
       {error && <p role="alert">{t(error)}</p>}
-      {!entries.length && !reviews.length && (
+      {!entries.length && !reviews.length && !(detail && first.review) && (
         <p>
-          {t(
-            q
-              ? 'No matching journal entries.'
-              : 'Save passages in the reader or add a note from book details.'
-          )}
+          {detail
+            ? t(
+                'What stood out to you? Add a note or write your review.',
+                'ما الذي لفت انتباهك؟ أضف ملاحظة أو اكتب مراجعتك.'
+              )
+            : t(
+                q
+                  ? 'No matching journal entries.'
+                  : 'Save passages in the reader or add a note from book details.'
+              )}
         </p>
       )}
       {entries.map(({ b, place }) => (

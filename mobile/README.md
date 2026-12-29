@@ -10,9 +10,9 @@ Set-Location android
 .\gradlew.bat assembleDebug
 ```
 
-The remote dependency is the same pinned Foliate tarball used by desktop. The Android script generates three short sample EPUBs, copies the desktop EPUB safety and cleanup helpers, type-checks the mobile app, builds the web bundle and syncs Capacitor. The Gradle command produces `android/app/build/outputs/apk/debug/app-debug.apk`.
+The remote dependency is the same pinned Foliate tarball used by desktop. The Android script copies the desktop EPUB safety and cleanup helpers, type-checks the mobile app, builds the web bundle and syncs Capacitor. The Gradle command produces `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-For browser development run `npm.cmd run dev`. The smoke test requires installed Chrome and a built bundle. It imports a local sample through the file chooser, advances a page, reloads, checks restored progress and returns to the imported collection.
+For browser development run `npm.cmd run dev`. Run `npm.cmd test` with Chrome installed. It tests the empty production library and builds a separate preview under `.cache/test-dist` for tests that need sample EPUBs. The smoke test imports a local sample through the file chooser, advances a page, reloads, checks restored progress and returns to the imported collection.
 
 ## Data and limitations
 

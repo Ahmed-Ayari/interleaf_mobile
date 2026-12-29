@@ -2,7 +2,7 @@ import { makeEpub } from '../tests/helpers/epub.ts'
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ preview: { host: '127.0.0.1' } })
+const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -19,7 +19,7 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('.hero').waitFor()
   await page.screenshot({ path: 'dist/home.png' })
-  await page.locator('input[type=file]').setInputFiles('public/samples/2.epub')
+  await page.locator('input[type=file]').setInputFiles('.cache/test-dist/samples/2.epub')
   const progress = page.locator('footer')
   await progress.waitFor()
   await page.waitForFunction(() => document.querySelector('footer')?.innerText === '31%')
@@ -53,7 +53,7 @@ try {
   await page.getByText('No matching books.').waitFor()
   await page.getByLabel('Clear').click()
   await page.locator('.item').waitFor()
-  await page.locator('input[type=file]').setInputFiles('public/samples/2.epub')
+  await page.locator('input[type=file]').setInputFiles('.cache/test-dist/samples/2.epub')
   await progress.waitFor()
   await page.waitForFunction((x) => document.querySelector('footer')?.innerText === x, second)
   await page

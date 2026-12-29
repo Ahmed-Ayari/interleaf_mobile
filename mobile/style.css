@@ -56,8 +56,13 @@ h2,
   margin: 0;
   letter-spacing: -1px;
 }
-h1 svg {
-  fill: #bbbbbb;
+main .brand-leaf {
+  color: #087d43;
+  fill: #80d940;
+}
+[data-mode='dark'] main .brand-leaf {
+  color: #90e85c;
+  fill: #007b3c;
 }
 .add,
 nav button[aria-pressed='true'] {
@@ -246,7 +251,6 @@ article {
   display: flex;
   flex-direction: column;
   padding-inline: 10px;
-  background: #faf7ee;
 }
 .pages {
   flex: 1;
@@ -510,7 +514,7 @@ select {
 }
 .detail {
   text-align: center;
-  background: linear-gradient(#ededed, #faf8f1 65%);
+  background: var(--paper);
   min-height: 100dvh;
 }
 .detail .cover {
@@ -949,12 +953,6 @@ article[data-immersive] {
   min-height: 0;
   min-width: 0;
   padding: 0;
-}
-article[data-paper='Sepia']:not(.night) {
-  background: #f3e2c1;
-}
-article[data-paper='White']:not(.night) {
-  background: white;
 }
 .type label:has(input[type='checkbox']) {
   display: flex;

@@ -1,6 +1,6 @@
 import { useReadingTime } from './readingTime'
 import { useUpdates } from './updates'
-import { Settings2 } from 'lucide-react'
+import { Settings2, Trash2, Pencil, Info } from 'lucide-react'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Settings, Guide } from './Settings'
 import { prefs, usePreferences, getFont, change, t } from './preferences'
@@ -79,12 +79,15 @@ export type Book = {
   rating?: number
   places?: Place[]
 }
-const samples: Book[] = ['North of June', 'The Last Orchard', 'Low Tide'].map((title, i) => ({
-  id: String(i),
-  title,
-  author: 'Interleaf',
-  time: 0
-}))
+const fixtures = import.meta.env.MODE === 'test'
+const samples: Book[] = fixtures
+  ? ['North of June', 'The Last Orchard', 'Low Tide'].map((title, i) => ({
+      id: String(i),
+      title,
+      author: 'Interleaf',
+      time: 0
+    }))
+  : []
 const db = openDB('interleaf', 1, {
   upgrade(d) {
     d.createObjectStore('books')
@@ -93,9 +96,10 @@ const db = openDB('interleaf', 1, {
 })
 const native = Capacitor.isNativePlatform()
 const surface = registerPlugin<{
+  longPress(): Promise<void>
   update(options: {
     active: boolean
-    night?: boolean
+    pageColor?: string
     awake?: boolean
     locked?: boolean
   }): Promise<void>
@@ -218,9 +222,16 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   const [editing, edit] = useState<Book | null>(null)
   const [draft, write] = useState('')
   const [hidden, hide] = useState(native)
+  const pageColor = night
+    ? '#000000'
+    : paper === 'Sepia'
+      ? '#f3e2c1'
+      : paper === 'White'
+        ? '#ffffff'
+        : '#fff3d7'
   useLayoutEffect(() => {
-    if (native) void surface.update({ active: true, night, awake, locked }).catch(() => {})
-  }, [night, awake, locked])
+    if (native) void surface.update({ active: true, pageColor, awake, locked }).catch(() => {})
+  }, [pageColor, awake, locked])
   useLayoutEffect(() => {
     if (!native) return
     function immerse() {
@@ -281,15 +292,16 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     renderer.setAttribute('max-inline-size', Math.ceil(area.width / (spread ? 2 : 1)) + 'px')
     renderer.render?.()
   }, [area, spread, margin, reflowable])
-  function style(v: ReturnType<typeof viewElement>, s: number, dark = night) {
+  function style(v: ReturnType<typeof viewElement>, s: number) {
     v.renderer.setStyles?.(
       (fontURL.current ? `@font-face{font-family:UserFont;src:url("${fontURL.current}")}` : '') +
         `@font-face{font-family:Literata;src:url('${new URL(literata, location.href)}')}@font-face{font-family:Atkinson;src:url('${new URL(atkinson, location.href)}')}body{font-size:` +
         s +
-        `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${dark ? '#ededed' : '#141414'}!important;background:${dark ? '#000000' : paper === 'Sepia' ? '#f3e2c1' : paper === 'White' ? '#ffffff' : '#faf7ee'}!important}`
+        `px!important;line-height:${spacing}!important;font-family:${family}!important;color:${night ? '#ededed' : '#141414'}!important}
+        html:root,html:root body{background:${pageColor}!important;color-scheme:${night ? 'dark' : 'light'}!important}`
     )
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (view.current?.renderer) style(view.current, size)
   }, [family, size, spacing, night, paper])
   useLayoutEffect(() => {
@@ -300,7 +312,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     host.current!.append(v)
     async function start() {
       const file =
-        book.id.length === 1
+        fixtures && book.id.length === 1
           ? new File([await (await fetch('/samples/' + book.id + '.epub')).blob()], 'sample.epub', {
               type: 'application/epub+zip'
             })
@@ -401,6 +413,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   return (
     <article
       data-paper={paper}
+      style={{ backgroundColor: pageColor }}
       data-immersive={native || undefined}
       data-spread={spread || undefined}
       className={(night ? 'night ' : '') + (hidden && !editing ? 'quiet' : '')}
@@ -681,7 +694,6 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           onClick={() => {
             toggle(!night)
             localStorage.setItem('night', String(!night))
-            if (view.current?.renderer) style(view.current, size, !night)
           }}
         >
           {night ? <Sun size={19} /> : <Moon size={19} />}
@@ -740,7 +752,116 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   )
 }
 
+function BookButton({
+  hold,
+  tap,
+  children,
+  className
+}: {
+  hold: (anchor: HTMLButtonElement) => void
+  tap: () => void
+  children: React.ReactNode
+  className?: string
+}) {
+  const button = useRef<HTMLButtonElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const start = useRef({ x: 0, y: 0 })
+  const blocked = useRef(false)
+  function stop() {
+    window.clearTimeout(timer.current)
+  }
+  useEffect(() => stop, [])
+  function menu() {
+    stop()
+    blocked.current = true
+    if (button.current) hold(button.current)
+  }
+  return (
+    <button
+      className={className}
+      ref={button}
+      data-book-button=""
+      aria-haspopup="dialog"
+      aria-description={t('Hold for quick actions', 'اضغط مطولًا للإجراءات السريعة')}
+      onPointerDown={(e) => {
+        stop()
+        if (!e.isPrimary || e.button !== 0) return
+        blocked.current = false
+        start.current = { x: e.clientX, y: e.clientY }
+        timer.current = window.setTimeout(() => {
+          menu()
+          if (native) void surface.longPress().catch(() => {})
+        }, 450)
+      }}
+      onPointerMove={(e) => {
+        if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) {
+          stop()
+          blocked.current = true
+        }
+      }}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onPointerUp={stop}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        menu()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault()
+          menu()
+        }
+      }}
+      onClick={(e) => {
+        if (!blocked.current || e.detail === 0) tap()
+      }}
+    >
+      {children}
+    </button>
+  )
+}
 function App() {
+  const [quick, setQuick] = useState<Book>()
+  const anchor = useRef<HTMLButtonElement>(null)
+  const menuPress = useRef(false)
+  const popup = useRef<HTMLDialogElement>(null)
+  function showQuick(book: Book, el: HTMLButtonElement) {
+    anchor.current = el
+    setQuick(book)
+  }
+  useLayoutEffect(() => {
+    const dialog = popup.current,
+      trigger = anchor.current
+    if (!quick || !dialog || !trigger) return
+    menuPress.current = false
+    dialog.showModal()
+    function position() {
+      const rect = trigger!.getBoundingClientRect()
+      const width = dialog!.offsetWidth,
+        height = dialog!.offsetHeight
+      const right = rect.right + 8,
+        left = rect.left - width - 8
+      const beside = right + width <= innerWidth - 12 || left >= 12
+      const x = beside
+        ? right + width <= innerWidth - 12
+          ? right
+          : left
+        : rect.left + (rect.width - width) / 2
+      const y = beside
+        ? rect.top
+        : rect.bottom + height + 20 <= innerHeight
+          ? rect.bottom + 8
+          : rect.top - height - 8
+      dialog!.style.left = Math.max(12, Math.min(x, innerWidth - width - 12)) + 'px'
+      dialog!.style.top = Math.max(12, Math.min(y, innerHeight - height - 12)) + 'px'
+    }
+    position()
+    window.addEventListener('resize', position)
+    return () => {
+      window.removeEventListener('resize', position)
+    }
+  }, [quick])
+
   const p = usePreferences(),
     [preferences, configure] = useState<boolean | 'updates'>(false)
   const [books, set] = useState<Book[]>([]),
@@ -762,7 +883,15 @@ function App() {
   const [tab, go] = useState('Home')
   const updates = useUpdates(
     p.updates,
-    ready && tab === 'Home' && !active && !detail && !preferences && !editingBook && !data && !busy
+    ready &&
+      !quick &&
+      tab === 'Home' &&
+      !active &&
+      !detail &&
+      !preferences &&
+      !editingBook &&
+      !data &&
+      !busy
   )
   const [limit, showMore] = useState(48)
   useEffect(() => showMore(48), [query, filter, shelf, order])
@@ -844,6 +973,17 @@ function App() {
     }
   }, [ready, active, books, busy])
   async function remove(b: Book) {
+    if (
+      !confirm(
+        t(
+          'Delete “' +
+            b.title +
+            '” from your library? Its local copy, notes and review will be removed.',
+          'هل تريد حذف «' + b.title + '» من مكتبتك مع نسخته المحلية وملاحظاته ومراجعته؟'
+        )
+      )
+    )
+      return
     try {
       const d = await db
       try {
@@ -892,7 +1032,9 @@ function App() {
         report('Backup prepared. Keep a copy outside the app.')
       } else {
         const rows = (await unpack(file)).filter(
-          ({ book }) => !books.some((b) => b.id === book.id && !samples.includes(b))
+          ({ book }) =>
+            (fixtures || !/^[012]$/.test(book.id)) &&
+            !books.some((b) => b.id === book.id && !samples.includes(b))
         )
         if (!rows.length) {
           report('All books already exist. Nothing changed.')
@@ -940,7 +1082,7 @@ function App() {
       .then((rows) =>
         set(
           [
-            ...rows,
+            ...rows.filter((b) => fixtures || !/^[012]$/.test(b.id)),
             ...samples.filter(
               (b) => !localStorage.getItem('hidden/' + b.id) && !rows.some((r) => r.id === b.id)
             )
@@ -1083,41 +1225,61 @@ function App() {
             <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
           </button>
         </header>
-        <div className="book-overview">
-          <Cover book={selected} />
-          <div>
-            <h2>{selected.title}</h2>
-            <span dir="auto">
-              {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
-            </span>
-            <button className="edit-book" onClick={() => editor(true)}>
-              {t('Edit book')} · {t(stateOf(selected))}
-              {selected.shelf ? ' · ' + selected.shelf : ''}
-            </button>
-            <div className="stars">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  aria-pressed={selected.rating === n}
-                  aria-label={n + t(n === 1 ? ' star' : ' stars', ' نجوم')}
-                  onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
-                >
-                  <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
+        <div className="book-layout">
+          <div className="book-overview">
+            <Cover book={selected} />
+            <div>
+              <div className="book-state">
+                {t(stateOf(selected))}
+                {selected.shelf && ' · ' + selected.shelf}
+              </div>
+              <h2 dir="auto">{selected.title}</h2>
+              <span dir="auto">
+                {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
+              </span>
+
+              <div className="stars">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={selected.rating === n}
+                    aria-label={n + t(n === 1 ? ' star' : ' stars', ' نجوم')}
+                    onClick={() => save({ ...selected, rating: selected.rating === n ? 0 : n })}
+                  >
+                    <Star fill={(selected.rating || 0) >= n ? '#bf8526' : 'none'} />
+                  </button>
+                ))}
+              </div>
+              {!selected.manual && (
+                <button className="add" onClick={() => open(selected)}>
+                  <BookOpen size={19} />
+                  {selected.cfi
+                    ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
+                    : t('Start reading')}
                 </button>
-              ))}
+              )}
             </div>
-            {!selected.manual && (
-              <button className="add" onClick={() => open(selected)}>
-                <BookOpen size={19} />
-                {selected.cfi
-                  ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
-                  : t('Start reading')}
+            <div className="book-tools">
+              <button className="edit-book" onClick={() => editor(true)}>
+                <Pencil size={17} />
+                {t('Edit book')}
               </button>
-            )}
+              {!editingBook && (
+                <button className="delete-book" onClick={() => remove(selected)}>
+                  <Trash2 size={17} />
+                  {t('Delete book')}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="book-journal">
+            <h3>
+              <NotebookPen size={20} />
+              {t('From your journal')}
+            </h3>
+            <Notes books={[selected]} save={save} open={open} detail />
           </div>
         </div>
-        <h3>{t('From your journal')}</h3>
-        <Notes books={[selected]} save={save} open={open} detail />
         <Similar books={books} book={selected} show={show} />
       </main>
     )
@@ -1151,6 +1313,64 @@ function App() {
           )
   return (
     <main data-tab={tab}>
+      {quick && (
+        <dialog
+          ref={popup}
+          className="quick-actions"
+          aria-label={t('Quick actions', 'إجراءات سريعة')}
+          onClose={() => setQuick(undefined)}
+          onClickCapture={(e) => {
+            if (e.detail > 0 && !menuPress.current) e.stopPropagation()
+          }}
+          onPointerDown={(e) => {
+            menuPress.current = true
+          }}
+          onClick={(e) => {
+            if (menuPress.current && e.target === e.currentTarget) e.currentTarget.close()
+          }}
+        >
+          <button
+            onClick={() => {
+              setQuick(undefined)
+              save({ ...quick, marked: !quick.marked })
+            }}
+          >
+            <Bookmark fill={quick.marked ? 'currentColor' : 'none'} />
+            {quick.marked
+              ? t('Remove from favorites', 'إزالة من المفضلة')
+              : t('Add to favorites', 'إضافة إلى المفضلة')}
+          </button>
+          <button
+            onClick={() => {
+              setQuick(undefined)
+              show(quick.id)
+            }}
+          >
+            <Info />
+            {t('Book details')}
+          </button>
+          <button
+            onClick={() => {
+              setQuick(undefined)
+              show(quick.id)
+              editor(true)
+            }}
+          >
+            <Pencil />
+            {t('Edit book')}
+          </button>
+          <button
+            className="delete-book"
+            onClick={() => {
+              setQuick(undefined)
+              void remove(quick)
+            }}
+          >
+            <Trash2 />
+            {t('Delete')}
+          </button>
+        </dialog>
+      )}
       {editingBook && (
         <BookEditor
           shelves={shelves}
@@ -1213,7 +1433,7 @@ function App() {
       )}
       <header>
         <h1>
-          <Leaf />
+          <Leaf className="brand-leaf" aria-hidden="true" />
           {t('Interleaf')}
         </h1>
         <button
@@ -1264,7 +1484,11 @@ function App() {
           {tab === 'Home' && (
             <div className="home-overview">
               {p.featured && latest && !query && (
-                <button className="hero" onClick={() => open(latest)}>
+                <BookButton
+                  className="hero"
+                  hold={(el) => showQuick(latest, el)}
+                  tap={() => open(latest)}
+                >
                   <Cover book={latest} />
                   <div>
                     <small>{t(latest.cfi ? 'CONTINUE READING' : 'FEATURED READ')}</small>
@@ -1278,7 +1502,7 @@ function App() {
                       {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
                     </b>
                   </div>
-                </button>
+                </BookButton>
               )}
               {(p.activity || p.guide) && (
                 <div className="home-side">
@@ -1370,13 +1594,13 @@ function App() {
               <section>
                 {shown.slice(0, tab === 'Home' ? 6 : limit).map((b) => (
                   <div key={b.id} className="item">
-                    <button onClick={() => show(b.id)}>
+                    <BookButton hold={(el) => showQuick(b, el)} tap={() => show(b.id)}>
                       <Cover book={b} />
                       <strong>{b.title}</strong>
                       <span dir="auto">
                         {b.author === 'Unknown author' ? t(b.author) : b.author}
                       </span>
-                    </button>
+                    </BookButton>
                     <button
                       className="mark"
                       aria-label={t('Save', 'حفظ') + ' ' + b.title}

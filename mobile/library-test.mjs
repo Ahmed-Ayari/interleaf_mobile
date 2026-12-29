@@ -61,8 +61,8 @@ try {
       .evaluate(
         (el) =>
           el.scrollWidth <= el.clientWidth &&
-          el.offsetHeight < 250 &&
-          el.children.length === 4 &&
+          el.offsetHeight < 310 &&
+          el.children.length === 5 &&
           el.getBoundingClientRect().right <= innerWidth
       )
   )
@@ -71,6 +71,12 @@ try {
   await tile.click({ button: 'right' })
   await click('Remove from favorites')
   await page.locator('.mark[aria-pressed=false]').waitFor()
+  await page.getByRole('button', { name: 'Quick actions · North of June' }).click()
+  await click('Mark as read')
+  await page.getByText('100% · Finished', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Quick actions · North of June' }).click()
+  await click('Mark unread')
+  assert.equal(await page.getByText('100% · Finished', { exact: true }).count(), 0)
 
   await tile.click({ button: 'right' })
   await page.mouse.click(3, 3)

@@ -1177,3 +1177,176 @@ main .books-fallback button,
 main[data-tab='Discover'] > p[role='status']:empty {
   display: none;
 }
+/* Library controls and editable sheets share the existing theme tokens. */
+main .library-toolbar {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 20px;
+  flex-wrap: wrap;
+}
+main .library-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--wash);
+  color: var(--ink);
+}
+main .library-panel {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--wash);
+  margin-bottom: 20px;
+}
+main .library-panel .book-filters {
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+main .library-panel .book-filters button {
+  min-height: 44px;
+}
+main .library-panel .filters {
+  margin-bottom: 0;
+}
+main .tile-menu {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+main .tile-menu svg {
+  background: #000d;
+  border-radius: 50%;
+  padding: 5px;
+  width: 30px;
+  height: 30px;
+}
+main .tile-progress {
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 500;
+  text-align: start;
+  margin-top: 4px;
+}
+main .book-editor {
+  display: grid;
+  gap: 16px;
+}
+main .sheet .editor-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 12px;
+}
+main .sheet .book-editor label:not(:has(input[type='file'])),
+main .sheet label.note-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-items: start;
+  gap: 6px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+}
+main .sheet label.note-field {
+  margin-block: 12px;
+}
+main .sheet .book-editor label > :is(input:not([type='file']), select),
+main .sheet label.note-field > :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 48px;
+  padding: 10px 12px;
+  margin: 0;
+  background: var(--wash);
+  border: 1px solid var(--line, currentColor);
+  border-radius: 12px;
+  text-align: start;
+  font-size: 16px;
+  font-weight: 400;
+}
+main .sheet .book-editor label:focus-within,
+main .sheet .note-field:focus-within {
+  box-shadow: none;
+}
+main .sheet .book-editor label > :is(input, select):focus,
+main .sheet .note-field > :is(input, select):focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--field-ring);
+}
+main .editor-extra {
+  border-block-start: 1px solid var(--line, currentColor);
+  padding-top: 8px;
+}
+main .editor-extra summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 12px;
+}
+main .sheet .editor-footer {
+  margin: 0;
+  gap: 12px;
+}
+main .editor-footer .add {
+  flex: 1;
+}
+main .editor-footer button {
+  min-height: 48px;
+}
+main .sheet .book-editor .isbn-lookup {
+  display: grid;
+  gap: 8px;
+}
+main .sheet .book-editor .isbn-lookup > div {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 700px) {
+  main .sheet .editor-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+main .library-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -8px 0 16px;
+  font-size: 14px;
+}
+main .library-selection span {
+  overflow-wrap: anywhere;
+}
+main .library-selection button {
+  min-height: 44px;
+  flex: none;
+}
+main .update-progress {
+  display: block;
+}
+main .update-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+@media (max-height: 580px) {
+  main[data-tab='Library']:has(> .search-field input:not(:placeholder-shown))
+    > :is(.library-panel, .library-toolbar, .library-selection) {
+    display: none;
+  }
+}

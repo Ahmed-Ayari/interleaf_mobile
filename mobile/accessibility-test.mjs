@@ -26,7 +26,18 @@ try {
     if (errors.length) failures.push({ screen, errors })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), screen)
   }
-  const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+  const tap = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.tap()
+  }
   await check('home')
   await tap('Library')
   for (const name of ['Backup', 'Add manually']) {

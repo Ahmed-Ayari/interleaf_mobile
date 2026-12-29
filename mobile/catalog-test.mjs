@@ -6,7 +6,18 @@ const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
   page.setDefaultTimeout(6000)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.click()
+  }
   let hits = 0
   if (!process.env.INTERLEAF_LIVE_CATALOG) {
     await page.route('https://openlibrary.org/**', (route) => {

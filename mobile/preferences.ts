@@ -141,6 +141,7 @@ const arabic: Record<string, string> = {
   Cancel: 'إلغاء',
   'Add book': 'إضافة كتاب',
   'Edit book': 'تعديل الكتاب',
+  'Create shelf': 'إنشاء رف',
   'Book details': 'تفاصيل الكتاب',
   Status: 'الحالة',
   Shelf: 'الرف',

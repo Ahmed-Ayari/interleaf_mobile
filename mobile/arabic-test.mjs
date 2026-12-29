@@ -10,7 +10,18 @@ try {
     hasTouch: true
   })
   page.setDefaultTimeout(5000)
-  const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+  const tap = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup', 'نسخ احتياطي', 'إضافة يدوية'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.tap()
+  }
   async function check(name) {
     const dialog = page.locator('dialog[open]')
     await dialog.waitFor()

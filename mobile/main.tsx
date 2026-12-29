@@ -2,13 +2,21 @@ import { Classics } from './Classics'
 import { googleImage, useCatalogCover } from './catalog'
 import { useReadingTime } from './readingTime'
 import { useUpdates } from './updates'
-import { Settings2, Trash2, Pencil, Info } from 'lucide-react'
+import {
+  Settings2,
+  Trash2,
+  Pencil,
+  Info,
+  CheckCircle2,
+  SlidersHorizontal,
+  MoreHorizontal
+} from 'lucide-react'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Settings, Guide } from './Settings'
 import { prefs, usePreferences, getFont, change, t } from './preferences'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import { SearchField } from './SearchField'
-import { BookEditor, Notes, stateOf, Sheet } from './organize'
+import { BookEditor, Notes, stateOf, bookProgress, Sheet } from './organize'
 import {
   readNative,
   readerSource,
@@ -917,7 +925,21 @@ function App() {
   const [shelf, selectShelf] = useState(''),
     [order, sort] = useState('Recent'),
     [ready, loaded] = useState(false)
-  const shelves = [...new Set(books.map((b) => b.shelf).filter((x): x is string => !!x))].sort()
+  const [createdShelves, setCreatedShelves] = useState<string[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('interleaf-shelves') || '[]')
+      return Array.isArray(stored) ? stored.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const [creatingShelf, createShelf] = useState(false)
+  const [shelfName, renameShelf] = useState('')
+  const [libraryTools, showLibraryTools] = useState(false)
+  const [libraryActions, showLibraryActions] = useState(false)
+  const shelves = [
+    ...new Set([...createdShelves, ...books.map((b) => b.shelf).filter((x): x is string => !!x)])
+  ].sort()
   const [recovery, checkpoint] = useState<number>()
   const [detail, show] = useState<string>()
   const selected = books.find((b) => b.id === detail)
@@ -1144,11 +1166,18 @@ function App() {
       })
   }, [])
   useEffect(() => {
-    if (shelf && !books.some((b) => b.shelf === shelf)) selectShelf('')
-  }, [books, shelf])
+    if (shelf && !createdShelves.includes(shelf) && !books.some((b) => b.shelf === shelf))
+      selectShelf('')
+  }, [books, shelf, createdShelves])
   function save(b: Book) {
     set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
     persist(b).catch(() => warn('Could not save changes. Check device storage.'))
+  }
+  function toggleFinished(b: Book) {
+    save({
+      ...b,
+      status: stateOf(b) === 'Finished' ? (b.cfi ? 'Reading' : 'Want to read') : 'Finished'
+    })
   }
   async function add(file: File, staged?: string, target?: Book, wikisource?: string) {
     if (transferring.current || busy || syncPending) return
@@ -1432,6 +1461,7 @@ function App() {
               <div className="book-state">
                 {t(stateOf(selected))}
                 {selected.shelf && ' · ' + selected.shelf}
+                {stateOf(selected) === 'Finished' && ' · 100%'}
               </div>
               <h2 dir="auto">{selected.title}</h2>
               <span dir="auto">
@@ -1472,12 +1502,18 @@ function App() {
                 <button className="add" onClick={() => open(selected)}>
                   <BookOpen size={19} />
                   {selected.cfi
-                    ? t('Resume') + ' · ' + Math.round((selected.fraction || 0) * 100) + '%'
+                    ? t('Resume') + ' · ' + Math.round(bookProgress(selected) * 100) + '%'
                     : t('Start reading')}
                 </button>
               )}
             </div>
             <div className="book-tools">
+              <button onClick={() => toggleFinished(selected)}>
+                <CheckCircle2 size={17} />
+                {stateOf(selected) === 'Finished'
+                  ? t('Mark unread', 'وضع علامة غير مقروء')
+                  : t('Mark as read', 'وضع علامة مقروء')}
+              </button>
               <button className="edit-book" onClick={() => editor(true)}>
                 <Pencil size={17} />
                 {t('Edit book')}
@@ -1562,6 +1598,17 @@ function App() {
         >
           <button
             onClick={() => {
+              toggleFinished(quick)
+              setQuick(undefined)
+            }}
+          >
+            <CheckCircle2 />
+            {stateOf(quick) === 'Finished'
+              ? t('Mark unread', 'وضع علامة غير مقروء')
+              : t('Mark as read', 'وضع علامة مقروء')}
+          </button>
+          <button
+            onClick={() => {
               setQuick(undefined)
               save({ ...quick, marked: !quick.marked })
             }}
@@ -1605,6 +1652,7 @@ function App() {
       {editingBook && (
         <BookEditor
           shelves={shelves}
+          initialShelf={shelf}
           close={() => editor(false)}
           save={(b) => {
             save(b)
@@ -1612,6 +1660,42 @@ function App() {
             show(b.id)
           }}
         />
+      )}
+      {creatingShelf && (
+        <Sheet title="Create shelf" close={() => createShelf(false)}>
+          <form
+            className="book-editor fields"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = shelfName.trim()
+              if (!name) return
+              const next = [...new Set([...createdShelves, name])]
+              try {
+                localStorage.setItem('interleaf-shelves', JSON.stringify(next))
+                setCreatedShelves(next)
+                selectShelf(name)
+                choose('All')
+                search('')
+                createShelf(false)
+              } catch {
+                warn('Could not save changes. Check device storage.')
+              }
+            }}
+          >
+            <label>
+              {t('Shelf name', 'اسم الرف')}
+              <input
+                required
+                maxLength={80}
+                value={shelfName}
+                onChange={(e) => renameShelf(e.target.value)}
+              />
+            </label>
+            <button className="add" disabled={!shelfName.trim()}>
+              {t('Create shelf', 'إنشاء رف')}
+            </button>
+          </form>
+        </Sheet>
       )}
       {data && (
         <Sheet title="Library backup" close={() => manage(false)}>
@@ -1725,9 +1809,13 @@ function App() {
                     <h2>{latest.title}</h2>
                     <span>
                       {latest.author === 'Unknown author' ? t(latest.author) : latest.author}
-                      {latest.cfi ? ' · ' + Math.round((latest.fraction || 0) * 100) + '%' : ''}
+                      {latest.cfi || stateOf(latest) === 'Finished'
+                        ? ' · ' + Math.round(bookProgress(latest) * 100) + '%'
+                        : ''}
                     </span>
-                    {latest.cfi && <progress max={1} value={latest.fraction || 0} />}
+                    {(latest.cfi || stateOf(latest) === 'Finished') && (
+                      <progress max={1} value={bookProgress(latest)} />
+                    )}
                     <b>
                       {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
                     </b>
@@ -1768,57 +1856,115 @@ function App() {
                     value={query}
                     onChange={search}
                   />
-                  <nav className="book-filters" aria-label={t('Filter books')}>
-                    {[
-                      'All',
-                      'Reading',
-                      'Saved',
-                      'Imported',
-                      'Want to read',
-                      'Finished',
-                      'Dropped'
-                    ].map((f) => (
-                      <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
-                        {t(f)}
-                      </button>
-                    ))}
-                  </nav>
-                  <div className="actions library-actions">
-                    <button onClick={() => editor(true)}>{t('Add manually')}</button>
+                  <div className="library-toolbar">
                     <button
                       onClick={() => {
-                        report('')
-                        manage(true)
+                        showLibraryTools(!libraryTools)
+                        showLibraryActions(false)
+                      }}
+                      aria-expanded={libraryTools}
+                    >
+                      <SlidersHorizontal size={17} /> {t('Filters', 'التصفية')}
+                      {filter !== 'All' || shelf || order !== 'Recent' ? ' •' : ''}
+                    </button>
+                    <button
+                      onClick={() => {
+                        renameShelf('')
+                        createShelf(true)
                       }}
                     >
-                      {t('Backup')}
+                      <Plus size={17} /> {t('Create shelf', 'إنشاء رف')}
+                    </button>
+                    <button
+                      aria-label={t('Library actions', 'إجراءات المكتبة')}
+                      aria-expanded={libraryActions}
+                      onClick={() => {
+                        showLibraryActions(!libraryActions)
+                        showLibraryTools(false)
+                      }}
+                    >
+                      <MoreHorizontal size={20} />
                     </button>
                   </div>
-                  <div className="actions filters">
-                    <select
-                      aria-label={t('Shelf')}
-                      value={shelf}
-                      onChange={(e) => selectShelf(e.target.value)}
-                    >
-                      <option value="">{t('All shelves')}</option>
-                      {shelves.map((x) => (
-                        <option key={x} value={x}>
-                          {x}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={t('Sort')}
-                      value={order}
-                      onChange={(e) => sort(e.target.value)}
-                    >
-                      {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
-                        <option key={x} value={x}>
-                          {t(x)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {libraryActions && (
+                    <div className="actions library-actions library-panel">
+                      <button onClick={() => editor(true)}>{t('Add manually')}</button>
+                      <button
+                        onClick={() => {
+                          report('')
+                          manage(true)
+                        }}
+                      >
+                        {t('Backup')}
+                      </button>
+                    </div>
+                  )}
+                  {(filter !== 'All' || shelf || order !== 'Recent') && (
+                    <div className="library-selection">
+                      <span>
+                        {[
+                          filter !== 'All' ? t(filter) : '',
+                          shelf,
+                          order !== 'Recent' ? t(order) : ''
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      <button
+                        onClick={() => {
+                          choose('All')
+                          selectShelf('')
+                          sort('Recent')
+                        }}
+                      >
+                        {t('Show all', 'عرض الكل')}
+                      </button>
+                    </div>
+                  )}
+                  {libraryTools && (
+                    <div className="library-panel">
+                      <nav className="book-filters" aria-label={t('Filter books')}>
+                        {[
+                          'All',
+                          'Reading',
+                          'Saved',
+                          'Imported',
+                          'Want to read',
+                          'Finished',
+                          'Dropped'
+                        ].map((f) => (
+                          <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
+                            {t(f)}
+                          </button>
+                        ))}
+                      </nav>
+                      <div className="actions filters">
+                        <select
+                          aria-label={t('Shelf')}
+                          value={shelf}
+                          onChange={(e) => selectShelf(e.target.value)}
+                        >
+                          <option value="">{t('All shelves')}</option>
+                          {shelves.map((x) => (
+                            <option key={x} value={x}>
+                              {x}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label={t('Sort')}
+                          value={order}
+                          onChange={(e) => sort(e.target.value)}
+                        >
+                          {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
+                            <option key={x} value={x}>
+                              {t(x)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
               <section>
@@ -1830,6 +1976,11 @@ function App() {
                       <span dir="auto">
                         {b.author === 'Unknown author' ? t(b.author) : b.author}
                       </span>
+                      {(stateOf(b) === 'Finished' || bookProgress(b) > 0) && (
+                        <small className="tile-progress">
+                          {Math.round(bookProgress(b) * 100)}% · {t(stateOf(b))}
+                        </small>
+                      )}
                     </BookButton>
                     <button
                       className="mark"
@@ -1838,6 +1989,13 @@ function App() {
                       onClick={() => save({ ...b, marked: !b.marked })}
                     >
                       <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
+                    </button>
+                    <button
+                      className="tile-menu"
+                      aria-label={t('Quick actions', 'إجراءات سريعة') + ' · ' + b.title}
+                      onClick={(e) => showQuick(b, e.currentTarget)}
+                    >
+                      <MoreHorizontal size={20} />
                     </button>
                   </div>
                 ))}

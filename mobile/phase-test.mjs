@@ -16,8 +16,18 @@ try {
     errors.push(e.message)
   })
   page.on('dialog', (dialog) => dialog.accept())
-  const button = (name) => page.getByRole('button', { name, exact: true })
-  const click = (name) => button(name).click()
+  const click = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.click()
+  }
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('.hero').click()
   await click('Contents and search')
@@ -32,10 +42,19 @@ try {
   await page.waitForFunction(() => document.querySelector('footer')?.innerText === '100%')
   await click('Back to library')
   await click('Library')
+  await click('Create shelf')
+  await page.getByLabel('Shelf name').fill('Research')
+  await page.getByRole('dialog').getByRole('button', { name: 'Create shelf' }).click()
+  await page.getByText('No matching books on this shelf.').waitFor()
+  await page.reload()
+  await click('Library')
+  await page.locator('.library-toolbar button').first().click()
+  await page.getByLabel('Shelf', { exact: true }).selectOption('Research')
+  await page.getByText('No matching books on this shelf.').waitFor()
   await click('Add manually')
   await page.getByLabel('Title', { exact: true }).fill('Field notebook')
   await page.getByLabel('Author', { exact: true }).fill('Test Writer')
-  await page.locator('input[list]').fill('Research')
+  assert.equal(await page.locator('input[list]').inputValue(), 'Research')
   await page.locator('dialog select').selectOption('Finished')
   await click('Save book')
   await click('Write review')
@@ -60,6 +79,7 @@ try {
   await click('Export .md')
   assert.equal((await md).suggestedFilename(), 'Interleaf.md')
   await click('Library')
+  await page.locator('.library-toolbar button').first().click()
   await page.getByLabel('Shelf', { exact: true }).selectOption('Research')
   assert.equal(await page.locator('.item').count(), 1)
   await page.locator('input[accept*="epub"]').setInputFiles('.cache/test-dist/samples/2.epub')
@@ -78,7 +98,18 @@ try {
   })
   clean.setDefaultTimeout(5000)
   clean.on('dialog', (dialog) => dialog.accept())
-  const tap = (name) => clean.getByRole('button', { name, exact: true }).click()
+  const tap = async (name) => {
+    const action = clean.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = clean.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = clean.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.click()
+  }
   await clean.goto(server.resolvedUrls.local[0])
   await tap('Library')
   await tap('Backup')

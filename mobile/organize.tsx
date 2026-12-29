@@ -12,6 +12,9 @@ export const statuses = ['Want to read', 'Reading', 'Finished', 'Dropped']
 export function stateOf(b: Book) {
   return b.status || (b.cfi ? 'Reading' : statuses[0])
 }
+export function bookProgress(b: Book) {
+  return stateOf(b) === 'Finished' ? 1 : Math.min(1, Math.max(0, b.fraction || 0))
+}
 export function Sheet({
   title,
   close,
@@ -101,12 +104,14 @@ export function BookEditor({
   save,
   close,
   shelves,
+  initialShelf,
   remove
 }: {
   book?: Book
   save: (b: Book) => void
   close: () => void
   shelves: string[]
+  initialShelf?: string
   remove?: (b: Book) => void
 }) {
   const [b, edit] = useState<Book>(
@@ -115,6 +120,7 @@ export function BookEditor({
         id: 'manual-' + crypto.randomUUID(),
         title: '',
         author: '',
+        shelf: initialShelf || undefined,
         manual: true,
         time: Date.now()
       }
@@ -122,6 +128,8 @@ export function BookEditor({
   const [busy, wait] = useState(false),
     [error, warn] = useState('')
   const [scanning, scan] = useState(false)
+  const [extraOpen, setExtraOpen] = useState(!book)
+  const coverPicker = useRef<HTMLInputElement>(null)
   const [found, detected] = useState(false)
   const [match, suggest] = useState<Result>()
   const lookupId = useRef(0)
@@ -180,121 +188,138 @@ export function BookEditor({
   return (
     <Sheet title={book ? 'Edit book' : 'Add book'} close={close}>
       <form
-        className="fields"
+        className="fields book-editor"
         onSubmit={(e) => {
           e.preventDefault()
           if (b.title.trim())
             save({ ...b, title: b.title.trim(), author: b.author.trim() || 'Unknown author' })
         }}
       >
-        <label>
-          {t('Title')}
-          <input required value={b.title} onChange={(e) => edit({ ...b, title: e.target.value })} />
-        </label>
-        <label>
-          {t('Author')}
-          <input value={b.author} onChange={(e) => edit({ ...b, author: e.target.value })} />
-        </label>
-        <label>
-          {t('Status')}
-          <select value={stateOf(b)} onChange={(e) => edit({ ...b, status: e.target.value })}>
-            {statuses.map((x) => (
-              <option key={x} value={x}>
-                {t(x)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('Shelf')}
-          <input
-            list="shelf-options"
-            placeholder={t('Choose or create')}
-            value={b.shelf || ''}
-            onChange={(e) => edit({ ...b, shelf: e.target.value })}
-          />
-        </label>
-        <datalist id="shelf-options">
-          {shelves.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </datalist>
-        <label>
-          {t('ISBN')}
-          <input
-            dir="ltr"
-            inputMode="numeric"
-            value={b.isbn || ''}
-            onChange={(e) => {
-              detected(false)
-              changeIsbn(e.target.value)
-            }}
-          />
-        </label>
-
-        {prefs().online && isbnKey(b.isbn || '') && (
-          <div className="isbn-lookup">
-            <button disabled={busy} type="button" onClick={lookup}>
-              {t('Look up ISBN', 'البحث بالرقم الدولي')}
-            </button>
-            {match && (
-              <div>
-                <strong dir="auto">{match.title}</strong>
-                <p dir="auto">{match.author_name?.join(', ')}</p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    edit((old) => ({
-                      ...old,
-                      ...metadata(match),
-                      title: old.title.trim() || match.title,
-                      author:
-                        old.author.trim() && old.author !== 'Unknown author'
-                          ? old.author
-                          : match.author_name?.join(', ') || old.author,
-                      coverId: old.coverId || match.cover_i
-                    }))
-                    suggest(undefined)
-                  }}
-                >
-                  {t('Fill missing details', 'إكمال البيانات الناقصة')}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="actions">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              warn('')
-              scan(true)
-            }}
-          >
-            {t('Scan ISBN')}
-          </button>
+        <div className="editor-section">
           <label>
-            {t('Change cover')}
+            {t('Title')}
             <input
+              required
+              value={b.title}
+              onChange={(e) => edit({ ...b, title: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('Author')}
+            <input value={b.author} onChange={(e) => edit({ ...b, author: e.target.value })} />
+          </label>
+        </div>
+        <div className="editor-section">
+          <label>
+            {t('Status')}
+            <select value={stateOf(b)} onChange={(e) => edit({ ...b, status: e.target.value })}>
+              {statuses.map((x) => (
+                <option key={x} value={x}>
+                  {t(x)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('Shelf')}
+            <input
+              list="shelf-options"
+              placeholder={t('Choose or create')}
+              value={b.shelf || ''}
+              onChange={(e) => edit({ ...b, shelf: e.target.value })}
+            />
+          </label>
+          <datalist id="shelf-options">
+            {shelves.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </datalist>
+        </div>
+        <details
+          className="editor-extra"
+          open={extraOpen}
+          onToggle={(e) => setExtraOpen(e.currentTarget.open)}
+        >
+          <summary>{t('ISBN and cover', 'الرقم الدولي والغلاف')}</summary>
+          <label>
+            {t('ISBN')}
+            <input
+              dir="ltr"
+              inputMode="numeric"
+              value={b.isbn || ''}
+              onChange={(e) => {
+                detected(false)
+                changeIsbn(e.target.value)
+              }}
+            />
+          </label>
+
+          {prefs().online && isbnKey(b.isbn || '') && (
+            <div className="isbn-lookup">
+              <button disabled={busy} type="button" onClick={lookup}>
+                {t('Look up ISBN', 'البحث بالرقم الدولي')}
+              </button>
+              {match && (
+                <div>
+                  <strong dir="auto">{match.title}</strong>
+                  <p dir="auto">{match.author_name?.join(', ')}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      edit((old) => ({
+                        ...old,
+                        ...metadata(match),
+                        title: old.title.trim() || match.title,
+                        author:
+                          old.author.trim() && old.author !== 'Unknown author'
+                            ? old.author
+                            : match.author_name?.join(', ') || old.author,
+                        coverId: old.coverId || match.cover_i
+                      }))
+                      suggest(undefined)
+                    }}
+                  >
+                    {t('Fill missing details', 'إكمال البيانات الناقصة')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                warn('')
+                scan(true)
+              }}
+            >
+              {t('Scan ISBN')}
+            </button>
+            <button type="button" disabled={busy} onClick={() => coverPicker.current?.click()}>
+              {t('Change cover')}
+            </button>
+            <input
+              ref={coverPicker}
               hidden
               type="file"
               accept="image/*"
               onChange={(e) => {
                 const f = e.target.files?.[0]
+                e.target.value = ''
                 if (f) void photo(f)
               }}
             />
-          </label>
-        </div>
-        {found && (
-          <p role="status">
-            {t('ISBN detected', 'تم اكتشاف رقم الكتاب')} · <bdi>{b.isbn}</bdi>
-          </p>
-        )}
-        {error && <p role="alert">{t(error)}</p>}
-        <div className="actions">
+          </div>
+          {found && (
+            <p role="status">
+              {t('ISBN detected', 'تم اكتشاف رقم الكتاب')} · <bdi>{b.isbn}</bdi>
+            </p>
+          )}
+          {error && <p role="alert">{t(error)}</p>}
+        </details>
+        <div className="actions editor-footer">
           {book && remove && (
             <button type="button" className="danger" onClick={() => remove(book)}>
               {t('Delete book')}
@@ -468,7 +493,7 @@ export function Notes({
       {target && (
         <Sheet title={target.place.color ? 'Edit highlight' : 'Note'} close={() => edit(undefined)}>
           <Editor value={draft} change={write} />
-          <label>
+          <label className="note-field">
             {t('Tags')}
             <input
               placeholder={t('e.g. nature, ideas')}
@@ -477,7 +502,7 @@ export function Notes({
             />
           </label>
           {color && (
-            <label>
+            <label className="note-field">
               {t('Highlight')}
               <select value={color} onChange={(e) => paint(e.target.value)}>
                 <option value="#ffc229">{t('Yellow')}</option>

@@ -1,7 +1,10 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -10,17 +13,31 @@ try {
     hasTouch: true
   })
   page.setDefaultTimeout(3500)
-  const checkField = async (locator) => {
-    const [outline, ring, radius] = await locator.evaluate((el) => [
-      getComputedStyle(el).outlineStyle,
-      getComputedStyle(el.parentElement).boxShadow,
-      parseFloat(getComputedStyle(el.parentElement).borderRadius)
-    ])
+  const checkField = async (locator, fieldRing = false) => {
+    const [outline, ring, radius] = await locator.evaluate(
+      (el, fieldRing) => [
+        getComputedStyle(el).outlineStyle,
+        getComputedStyle(fieldRing ? el : el.parentElement).boxShadow,
+        parseFloat(getComputedStyle(fieldRing ? el : el.parentElement).borderRadius)
+      ],
+      fieldRing
+    )
     assert.equal(outline, 'none')
     assert.notEqual(ring, 'none')
     assert.ok(radius >= 10)
   }
-  const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+  const tap = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if ((await menu.getAttribute('aria-expanded')) === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if ((await filters.getAttribute('aria-expanded')) === 'false') await filters.click()
+    }
+    await action.tap()
+  }
   const snap = async (name) => {
     await page.screenshot({ path: 'dist/' + name + '.png' })
     assert.ok(
@@ -51,7 +68,7 @@ try {
   )
   await tap('Add manually')
   await page.locator('dialog select').focus()
-  await checkField(page.locator('dialog select'))
+  await checkField(page.locator('dialog select'), true)
   await snap('manual')
   await tap('Close')
   await tap('Discover')

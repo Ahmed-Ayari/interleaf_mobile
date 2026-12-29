@@ -13,7 +13,18 @@ try {
     : await browser.newPage({ viewport: { width: 360, height: 800 } })
   page.setDefaultTimeout(8500)
   if (!native) await page.goto(server.resolvedUrls.local[0])
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = async (name) => {
+    const action = page.getByRole('button', { name, exact: true })
+    if (['Add manually', 'Backup'].includes(name)) {
+      const menu = page.locator('.library-toolbar button').last()
+      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+    }
+    if (['Finished', 'Imported'].includes(name)) {
+      const filters = page.locator('.library-toolbar button').first()
+      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+    }
+    await action.click()
+  }
   const manual = async (title) => {
     await click('Library')
     await click('Add manually')
@@ -143,6 +154,7 @@ try {
     await clean.goto(server.resolvedUrls.local[0])
     clean.on('dialog', (d) => d.accept())
     await clean.getByRole('button', { name: 'Library', exact: true }).click()
+    await clean.locator('.library-toolbar button').last().click()
     await clean.getByRole('button', { name: 'Backup', exact: true }).click()
     await clean.getByLabel('Restore file').setInputFiles(file)
     await clean.getByText(/Restored 1 book/).waitFor({ timeout: 6000 })

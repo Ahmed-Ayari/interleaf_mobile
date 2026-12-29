@@ -4,7 +4,7 @@ Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 an
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-**1.0.0 release candidate** · [Release notes](mobile/RELEASE-1.0.0.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
+**[Download Interleaf 1.0.0 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.0.0/Interleaf-1.0.0.apk)** · [Release notes](mobile/RELEASE-1.0.0.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
 <p align="center">
   <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
@@ -14,8 +14,7 @@ that inspired them. Your library stays on your device. No account or desktop app
 
 ## Start reading
 
-The release candidate is currently an unpublished draft. You can [build a debug APK](#build-and-test)
-or install the signed APK if you have a copy from the maintainer.
+Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.0). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
 
 1. Open a sample on **Home** or tap **Import** to choose a DRM-free EPUB up to 300 MiB.
 2. Swipe to turn pages. Tap the page to show controls, then **Aa** to adjust the font,

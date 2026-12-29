@@ -1,6 +1,6 @@
 # Interleaf for Android
 
-**Status** · Phases 1–9 implemented. Phase 10 release candidate 1.0.0 (build 2) is prepared for review.
+**Status** · [Interleaf 1.0.0](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.0) (Android build 2) is the first stable GitHub release. Deferred checks are tracked below.
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
 
@@ -20,7 +20,7 @@ React and TypeScript run in Capacitor. Foliate renders the books. Android uses S
 - [x] Phase 7 · Discover ranks unread books locally. Similar books match author or shelf. Open Library results can be saved as manual Want to read records.
 - [x] Phase 8 · Monthly reading calendar, active days, annual reading-hour goals and CSV reports based on local reading history.
 - [x] Phase 9 · Settings, themes, accents, home sections, guide, reader font import, privacy, storage totals and opt-in Android reminders implemented. The A52s displayed storage totals and Android posted a scheduled preview. Arabic dialogs and reader controls passed narrow-screen tests. Android 15 delivered a daily reminder and scheduled the next day. Both system bars hid during reading and returned on exit. Arabic coverage remains partial.
-- [ ] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. On the A52s, the tester confirmed clear, ordered TalkBack announcements in Settings after the label update. On a Galaxy Tab S7 FE running Android 14, the debug build filled the ISBN from a live rear camera stream and stopped the camera automatically. All four tabs fit in landscape. The sample reader advanced from 32% to 65% and returned to 32%. Android Back restored both system bars. Broader spoken navigation remains unverified.
+- [x] Phase 10 · Signed APK and AAB signatures verified. Android 15 emulator clean install, debug-to-release restore, restart and duplicate checks passed after fixing Android file storage. Automated accessibility scans, six simulated viewport checks and a 3,000-book fixture passed. On the A52s, the tester confirmed clear, ordered TalkBack announcements in Settings after the label update. On a Galaxy Tab S7 FE running Android 14, the debug build filled the ISBN from a live rear camera stream and stopped the camera automatically. All four tabs fit in landscape. The sample reader advanced from 32% to 65% and returned to 32%. Android Back restored both system bars. Broader spoken navigation remains unverified.
 
 ## How to use this build
 
@@ -40,7 +40,9 @@ On wide screens the shelf adapts to the window and collection size. Home places 
 - [x] Release lint reported zero errors and one warning for generated Cordova configuration. The npm production audit reported no known vulnerabilities.
 - [x] An isolated Tab S7 FE browser preview restored and exported three synthetic books. The signed Android 15 emulator restored all three from that archive. The tablet displayed the first 48 items from a 3,000-record library in 128 ms in one browser run and filtered to the last record.
 - [x] The Android 15 emulator retained its existing library during the signed upgrade from build 1 to build 2. An isolated app with a local feed automatically updated from 1.0.0 to 1.0.1 after source permission. The signed app reported no public stable release, as expected before publication.
-- [ ] Confirm a public GitHub update when a newer stable version is published. Complete broader TalkBack and extended battery checks on physical hardware.
+- [x] Extended automated checks to Backup, manual entry, the reader, contents, reading style and saving a page. The expanded suite passed.
+- [x] In two 33-second samples on the USB-powered Tab S7 FE, the isolated debug app's main process used 0.15 CPU seconds on a static reading page and 0.26 CPU seconds in the background. Its proportional memory at the end of each sample was 150 and 96 MiB. These figures exclude separate WebView processes. Android reclaimed the app under memory pressure in an earlier background run. Relaunch retained the sample note and reading position.
+- [ ] Confirm a public GitHub update when a newer stable version is published. Tablet TalkBack spoke some controls but not all. Further spoken testing is deferred. USB charging precluded a battery drain measurement.
 - [ ] Desktop snapshot interoperability, additional recovery history and production release checks remain open. Rich formatting uses Markdown with a preview, not a WYSIWYG editor. No cloud synchronization is planned for this milestone.
 
 ## Build and checks

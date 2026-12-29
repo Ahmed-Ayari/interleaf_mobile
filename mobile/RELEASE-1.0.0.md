@@ -2,6 +2,8 @@
 
 Interleaf is a standalone EPUB reader for Android 7.0 and later. Your library, progress, highlights and reading journal stay on your device. No account or desktop installation is required.
 
+**Install the signed `Interleaf-1.0.0.apk` from the release assets.** The AAB is for distribution tooling. If you already use a debug build, back up your library before switching.
+
 ## Reader updates
 
 Night mode now uses pure black. Reading controls overlay the page so more text fits without shifting when controls appear. Arabic dialogs fit narrow screens. Android verifies imported EPUBs against their content hash.
@@ -12,8 +14,6 @@ For native EPUBs of 16 MiB or larger, the reader now loads individual byte range
 
 - Use **Library → Add manually → Scan ISBN** to fill the ISBN from the live camera without taking a photo.
 - On a wide screen, choose **Aa → Page layout** for automatic, one-page or two-page reading. The reader adapts when the window narrows.
-
-- Install the signed `Interleaf-1.0.0.apk` on Android. The AAB is for distribution tooling.
 - Start with a sample or import a DRM-free EPUB. Tap the page for reading controls.
 - Use Discover to search Open Library. Saving a result adds metadata only.
 - Expand Today’s reading to open the calendar, set an annual hours goal or export CSV totals.

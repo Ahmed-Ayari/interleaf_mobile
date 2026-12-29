@@ -28,6 +28,26 @@ try {
   }
   const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
   await check('home')
+  await tap('Library')
+  for (const name of ['Backup', 'Add manually']) {
+    await tap(name)
+    await check(name)
+    await tap('Close')
+  }
+  await tap('Home')
+  await page.locator('.hero').tap()
+  await page.waitForFunction(() => document.querySelector('footer')?.innerText.includes('%'))
+  await check('reader')
+  for (const [name, close] of [
+    ['Contents and search', 'Close contents'],
+    ['Reading style', 'Done'],
+    ['Save page', 'Cancel']
+  ]) {
+    await tap(name)
+    await check(name)
+    await tap(close)
+  }
+  await tap('Back to library')
   await page.getByText('Today’s reading').tap()
   await tap('Reading report')
   await check('calendar')

@@ -1,3 +1,5 @@
+import { Classics } from './Classics'
+import { googleImage, useCatalogCover } from './catalog'
 import { useReadingTime } from './readingTime'
 import { useUpdates } from './updates'
 import { Settings2, Trash2, Pencil, Info } from 'lucide-react'
@@ -67,6 +69,13 @@ export type Book = {
   status?: string
   shelf?: string
   isbn?: string
+  wikisource?: string
+  catalogWork?: string
+  catalogEdition?: string
+  coverId?: number
+  subjects?: string[]
+  bookLanguage?: string
+  firstPublished?: number
   review?: string
   id: string
   title: string
@@ -125,7 +134,26 @@ async function persist(book: Book) {
   }
   await storage.put({ record })
 }
+// The IndexedDB transaction is the commit point. Replay the native mirror
+// before reading SQLite, so a killed process cannot resurrect a manual record.
+type PendingAttachment = { from: string; to: string; staging?: boolean }
+async function finishAttachment() {
+  const d = await db
+  const pending: PendingAttachment | undefined = await d.get('files', 'pending-attachment')
+  if (!pending) return
+  if (pending.staging) {
+    await eraseNative(pending.to).catch(() => {})
+  } else {
+    const attached: Book = await d.get('books', pending.to)
+    if (!attached) throw Error('Missing attachment record')
+    const { cover, ...record } = attached
+    await storage.put({ record })
+    await storage.remove({ id: pending.from })
+  }
+  await d.delete('files', 'pending-attachment')
+}
 async function library(): Promise<Book[]> {
+  if (native) await finishAttachment()
   const base: Book[] = await (await db).getAll('books')
   if (!native) return base
   const { records } = await storage.list()
@@ -157,10 +185,23 @@ function label(value: unknown): string {
   return ''
 }
 function Cover({ book: b }: { book: Book }) {
-  if (b.cover)
+  const thumbnail = useCatalogCover(b.cover ? undefined : b.coverId, true)
+  const [broken, markBroken] = useState(false)
+  const google =
+    !broken && b.catalogWork?.startsWith('google:')
+      ? googleImage(b.catalogWork.slice(7))
+      : undefined
+  if (b.cover || thumbnail || google)
     return (
       <div className="cover">
-        <img loading="lazy" decoding="async" src={b.cover} alt="" />
+        <img
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => markBroken(true)}
+          src={b.cover || thumbnail || google}
+          alt=""
+        />
       </div>
     )
   return (
@@ -898,6 +939,7 @@ function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
+      if (transferring.current) return
       const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
       if (modal) {
         modal.close()
@@ -916,6 +958,8 @@ function App() {
       void listener.then((l) => l.remove())
     }
   }, [preferences, active, tab, query, detail])
+  const [syncPending, retrySync] = useState(false)
+  const transferring = useRef(false)
   const picker = useRef<HTMLInputElement>(null)
   const latestAdd = useRef(add)
   latestAdd.current = add
@@ -1090,7 +1134,14 @@ function App() {
         )
       )
       .then(() => loaded(true))
-      .catch(() => warn('Local storage unavailable.'))
+      .catch(async () => {
+        warn('Local storage unavailable.')
+        if (
+          native &&
+          (await db.then((d) => d.get('files', 'pending-attachment')).catch(() => false))
+        )
+          retrySync(true)
+      })
   }, [])
   useEffect(() => {
     if (shelf && !books.some((b) => b.shelf === shelf)) selectShelf('')
@@ -1099,7 +1150,9 @@ function App() {
     set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
     persist(b).catch(() => warn('Could not save changes. Check device storage.'))
   }
-  async function add(file: File, staged?: string) {
+  async function add(file: File, staged?: string, target?: Book, wikisource?: string) {
+    if (transferring.current || busy || syncPending) return
+    transferring.current = true
     wait(true)
     warn('')
     let parsed: Awaited<ReturnType<typeof makeBook>> | undefined
@@ -1110,20 +1163,148 @@ function App() {
       }
       const id = await fingerprint(file)
       const known = books.find((b) => b.id === id)
-      if (known) {
+      if (known && !target) {
+        if (wikisource && !known.wikisource) {
+          const updated = { ...known, wikisource }
+          save(updated)
+          open(updated)
+          return
+        }
         open(known)
         return
       }
       parsed = await makeBook(file)
       const m = parsed.metadata
       const cover = await thumbnail(parsed).catch(() => undefined)
-      const b = {
+      const b: Book = {
         id,
         onDisk: native,
+        wikisource,
         cover,
         title: label(m.title) || file.name.slice(0, -5),
         author: label(m.author) || 'Unknown author',
+        subjects: Array.isArray(m.subject)
+          ? m.subject
+              .slice(0, 32)
+              .map(label)
+              .map((v: string) => v.trim())
+              .filter((v: string) => v.length > 0 && v.length <= 100)
+          : [],
         time: Date.now()
+      }
+      if (target) {
+        const question = known
+          ? t(
+              'Merge “' +
+                known.title +
+                '” into “' +
+                target.title +
+                '”? This keeps the EPUB position, both journals and favorites. This record takes priority for conflicting details, rating and cover.',
+              'دمج «' +
+                known.title +
+                '» مع «' +
+                target.title +
+                '»؟ سيُحفظ موضع القراءة والملاحظات والمفضلة وتُعطى الأولوية لبيانات هذا السجل وتقييمه وغلافه.'
+            )
+          : t(
+              'Attach “' +
+                b.title +
+                '” by ' +
+                b.author +
+                ' to “' +
+                target.title +
+                '”? Your notes and edits will stay with this book.',
+              'إرفاق «' +
+                b.title +
+                '» بالكتاب «' +
+                target.title +
+                '» مع الاحتفاظ بملاحظاتك وتعديلاتك؟'
+            )
+        if (!confirm(question)) return
+        if (known) await snapshot(books)
+        const d = await db
+        const dates = new Set<number>()
+        const places = [...(target.places || []), ...(known?.places || [])].map((place) => {
+          let date = place.date
+          if (!Number.isSafeInteger(date)) date = Date.now()
+          while (dates.has(date)) date = Number.isSafeInteger(date + 1) ? date + 1 : Date.now()
+          dates.add(date)
+          return date === place.date ? place : { ...place, date }
+        })
+        const attached: Book = {
+          ...known,
+          ...target,
+          subjects: [
+            ...new Set([
+              ...(target.subjects || []),
+              ...(known?.subjects || []),
+              ...(b.subjects || [])
+            ])
+          ].slice(0, 32),
+          id,
+          manual: false,
+          onDisk: known ? known.onDisk : native,
+          author: target.author === 'Unknown author' ? known?.author || b.author : target.author,
+          cover: target.cover || known?.cover || cover,
+          marked: target.marked || known?.marked,
+          rating: target.rating ?? known?.rating,
+          shelf: target.shelf || known?.shelf,
+          status:
+            known?.cfi && target.status === 'Want to read'
+              ? known.status || 'Reading'
+              : target.status || known?.status,
+          cfi: known?.cfi,
+          fraction: known?.fraction,
+          time: Date.now(),
+          review: [...new Set([target.review, known?.review].filter(Boolean))].join('\n\n'),
+          places
+        }
+        const pending = { from: target.id, to: id }
+        if (native && !known) {
+          await d.put('files', { ...pending, staging: true }, 'pending-attachment')
+        }
+        try {
+          if (native && !known) {
+            await storeNative(id, file)
+            await storage.verifyImport({ id })
+          }
+          const tx = d.transaction(['books', 'files'], 'readwrite')
+          const files = tx.objectStore('files'),
+            records = tx.objectStore('books')
+          try {
+            await Promise.all([
+              native
+                ? files.put(pending, 'pending-attachment')
+                : known
+                  ? undefined
+                  : files.put(file, id),
+              records.put(attached, id),
+              records.delete(target.id),
+              tx.done
+            ])
+          } catch (error) {
+            try {
+              tx.abort()
+            } catch {
+              /* Already aborted by IndexedDB. */
+            }
+            await tx.done.catch(() => {})
+            throw error
+          }
+        } catch (e) {
+          if (native && !known) await finishAttachment()
+          throw e
+        }
+        if (native)
+          try {
+            await finishAttachment()
+          } catch {
+            retrySync(true)
+            return
+          }
+        set((old) => [attached, ...old.filter((x) => x.id !== target.id && x.id !== id)])
+        show(id)
+        return true
       }
       if (native) {
         try {
@@ -1151,10 +1332,25 @@ function App() {
     } catch {
       warn('Couldn’t import this EPUB. Check the file and available storage.')
     } finally {
+      transferring.current = false
       parsed?.destroy()
       wait(false)
     }
   }
+  if (syncPending)
+    return (
+      <main>
+        <p role="alert">
+          {t(
+            'Attachment saved. Restart to finish updating the library.',
+            'تم حفظ المرفق. أعد التشغيل لإكمال تحديث المكتبة.'
+          )}
+        </p>
+        <button className="add" onClick={() => location.reload()}>
+          {t('Restart', 'إعادة التشغيل')}
+        </button>
+      </main>
+    )
   if (active)
     return <Reader key={active.id} book={active} save={save} exit={() => open(undefined)} />
   if (preferences)
@@ -1197,9 +1393,13 @@ function App() {
         }}
       />
     )
+  async function saveCatalogBook(b: Book) {
+    await persist(b)
+    set((old) => [b, ...old])
+  }
   if (selected)
     return (
-      <main className="detail">
+      <main className="detail" inert={busy} aria-busy={busy}>
         {editingBook && (
           <BookEditor
             book={selected}
@@ -1250,7 +1450,25 @@ function App() {
                   </button>
                 ))}
               </div>
-              {!selected.manual && (
+              {selected.manual ? (
+                <>
+                  <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
+                    <BookOpen size={19} />
+                    {busy ? t('Working…') : t('Attach EPUB', 'إرفاق EPUB')}
+                  </button>
+                  <input
+                    hidden
+                    ref={picker}
+                    type="file"
+                    accept=".epub,application/epub+zip"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (file) void add(file, undefined, selected)
+                    }}
+                  />
+                </>
+              ) : (
                 <button className="add" onClick={() => open(selected)}>
                   <BookOpen size={19} />
                   {selected.cfi
@@ -1281,6 +1499,19 @@ function App() {
           </div>
         </div>
         <Similar books={books} book={selected} show={show} />
+        {prefs().online && (
+          <Discover
+            key={selected.id}
+            seed={selected}
+            books={books}
+            show={(id) => {
+              show(id)
+              window.scrollTo(0, 0)
+            }}
+            read={open}
+            add={saveCatalogBook}
+          />
+        )}
       </main>
     )
   const latest = books.find((b) => b.cfi && !b.manual) || books.find((b) => !b.manual)
@@ -1467,14 +1698,13 @@ function App() {
         </button>
       )}
       {tab === 'Discover' ? (
-        <Discover
-          books={books}
-          show={show}
-          add={async (b) => {
-            await persist(b)
-            set((old) => [b, ...old])
-          }}
-        />
+        <Discover read={open} books={books} show={show} add={saveCatalogBook}>
+          <Classics
+            books={books}
+            read={open}
+            importBook={(file, path, page) => add(file, path, undefined, page)}
+          />
+        </Discover>
       ) : tab === 'Journal' ? (
         <>
           <Notes books={books} save={save} open={open} />

@@ -1,10 +1,10 @@
 {
   "name": "mobile",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "",
   "scripts": {
     "fixtures": "node notices.mjs && node prepare.mjs && vite build --mode test --outDir .cache/test-dist && node samples.mjs",
-    "test": "npm run build && npm run fixtures && node library-test.mjs && node smoke.mjs && node phase-test.mjs && node ui-test.mjs && node settings-test.mjs && node discovery-test.mjs && node accessibility-test.mjs && node page-space-test.mjs && node paper-test.mjs && node arabic-test.mjs && node scanner-test.mjs && node tablet-test.mjs",
+    "test": "npm run build && npm run fixtures && node library-test.mjs && node attachment-test.mjs && node smoke.mjs && node phase-test.mjs && node ui-test.mjs && node settings-test.mjs && node catalog-test.mjs && node google-test.mjs && node discovery-test.mjs && node recommendation-test.mjs && node accessibility-test.mjs && node page-space-test.mjs && node paper-test.mjs && node arabic-test.mjs && node scanner-test.mjs && node tablet-test.mjs",
     "build": "node notices.mjs && node prepare.mjs && tsc --noEmit && vite build",
     "dev": "node notices.mjs && node prepare.mjs && vite",
     "android": "npm run build && cap sync android",

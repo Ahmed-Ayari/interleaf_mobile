@@ -81,3 +81,15 @@ In Android Settings within Interleaf, Test notification schedules one preview wi
 Android 15 emulator testing with WebView 124 exposed an IndexedDB InvalidBlob error when storing an EPUB backed by a document picker slice. Restore now stores the bytes it verifies in independent chunks. A debug export with three synthetic records restored successfully on a clean signed install. After force-stop and relaunch, the imported book opened, the saved position appeared, and the shelf, status, review, note and tag remained. A second restore skipped existing records.
 
 Before changing signing identities, export the library outside the installation. Check the backup on another installation before removing the original. Settings, custom fonts and activity history are separate from the library archive.
+
+## Attaching an EPUB in the development build
+
+Open a saved catalog or manual record and choose **Attach EPUB**. Confirm the selected book. If the same file already exists, the app asks before merging. The selected record takes priority for conflicting metadata, rating and cover. Both journals, favorites and the existing EPUB position are kept. A recovery copy is made before merging.
+
+## Recommendations in the development build
+
+Discover ranks unread titles locally using favorites, finished books, ratings, authors, shelves and available subjects. New EPUB imports contribute embedded subjects when present. Open **Find similar books** in a book’s details and select an author or genre to search Open Library. **Not interested** hides a work from future recommendations. **Show hidden suggestions** clears those exclusions. Direct searches remain independent. Disable online lookups in Settings to keep only local recommendations.
+
+## Google Books service
+
+The optional Google Books fallback uses the Node.js function in [books-proxy](books-proxy/api/books.mjs). Deploy only that directory to Vercel. Set GOOGLE_BOOKS_API_KEY as a sensitive production variable. Do not put it in client code or public environment variables. Rebuild with the new hostname in catalog.ts and index.html if changing providers. The function limits each instance to 8 requests per IP and 40 total per minute. These counters reset on cold starts and do not enforce a global quota. Monitor usage in the provider console. Google attribution uses the [official graphic](https://developers.google.com/books/branding).

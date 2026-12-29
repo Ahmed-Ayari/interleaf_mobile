@@ -401,8 +401,8 @@ export function Settings({
         />
         <p>
           {t(
-            'Only searches you submit go to Open Library. Define opens the selected text in Wiktionary.',
-            'يتم إرسال البحث إلى المكتبة المفتوحة عند طلبه فقط. يفتح التعريف النص المحدد في ويكاموس.'
+            'Open Library receives searches, ISBNs, authors and topics you choose. Google Books searches use Vercel. Covers load from the catalog providers and Internet Archive. Free classics uses Wikisource. Define opens the selected text in Wiktionary.',
+            'تستقبل المكتبة المفتوحة البحث والرقم الدولي وأسماء المؤلفين والمواضيع التي تختارها وتُحمّل الأغلفة من مصادر الكتب وأرشيف الإنترنت. يستخدم بحث Google Books خدمة Vercel والكتب المجانية من ويكي مصدر. يفتح التعريف النص المحدد في ويكاموس.'
           )}
         </p>
       </Group>

@@ -1,3 +1,4 @@
+import { searchCatalog, isbnKey, metadata, type Result } from './catalog'
 import { t, prefs } from './preferences'
 import { IsbnScanner } from './IsbnScanner'
 import { SearchField } from './SearchField'
@@ -39,7 +40,7 @@ export function Sheet({
     </dialog>
   )
 }
-function Format({ text }: { text: string }) {
+export function Format({ text }: { text: string }) {
   const html = DOMPurify.sanitize(marked.parse(text, { async: false, breaks: true }), {
     ALLOWED_TAGS: [
       'p',
@@ -122,6 +123,32 @@ export function BookEditor({
     [error, warn] = useState('')
   const [scanning, scan] = useState(false)
   const [found, detected] = useState(false)
+  const [match, suggest] = useState<Result>()
+  const lookupId = useRef(0)
+  function changeIsbn(isbn: string) {
+    lookupId.current++
+    suggest(undefined)
+    warn('')
+    edit((old) => ({ ...old, isbn }))
+  }
+  async function lookup() {
+    const isbn = isbnKey(b.isbn || '')
+    if (!isbn || busy) return
+    const id = ++lookupId.current
+    wait(true)
+    warn('')
+    suggest(undefined)
+    try {
+      const [hit] = await searchCatalog(isbn)
+      if (id !== lookupId.current) return
+      if (hit) suggest(hit)
+      else warn(t('No ISBN match found.', 'لم يُعثر على كتاب بهذا الرقم.'))
+    } catch {
+      if (id === lookupId.current) warn(t('Catalogue unavailable. You can still read offline.'))
+    } finally {
+      wait(false)
+    }
+  }
   async function photo(file: File) {
     wait(true)
     warn('')
@@ -144,7 +171,7 @@ export function BookEditor({
     return (
       <IsbnScanner
         finish={(isbn) => {
-          if (isbn) edit((old) => ({ ...old, isbn }))
+          if (isbn) changeIsbn(isbn)
           detected(!!isbn)
           scan(false)
         }}
@@ -200,10 +227,43 @@ export function BookEditor({
             value={b.isbn || ''}
             onChange={(e) => {
               detected(false)
-              edit({ ...b, isbn: e.target.value })
+              changeIsbn(e.target.value)
             }}
           />
         </label>
+
+        {prefs().online && isbnKey(b.isbn || '') && (
+          <div className="isbn-lookup">
+            <button disabled={busy} type="button" onClick={lookup}>
+              {t('Look up ISBN', 'البحث بالرقم الدولي')}
+            </button>
+            {match && (
+              <div>
+                <strong dir="auto">{match.title}</strong>
+                <p dir="auto">{match.author_name?.join(', ')}</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    edit((old) => ({
+                      ...old,
+                      ...metadata(match),
+                      title: old.title.trim() || match.title,
+                      author:
+                        old.author.trim() && old.author !== 'Unknown author'
+                          ? old.author
+                          : match.author_name?.join(', ') || old.author,
+                      coverId: old.coverId || match.cover_i
+                    }))
+                    suggest(undefined)
+                  }}
+                >
+                  {t('Fill missing details', 'إكمال البيانات الناقصة')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <div className="actions">
           <button
             type="button"

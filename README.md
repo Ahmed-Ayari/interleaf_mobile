@@ -12,6 +12,17 @@ that inspired them. Your library stays on your device. No account or desktop app
   <img src="docs/screenshots/android/read.png" width="30%" alt="Low Tide open in the reader with text settings and a progress slider">
 </p>
 
+## Coming in 1.1.0
+
+The [1.1.0 release candidate](mobile/RELEASE-1.1.0.md) is on main. The download above remains the current public version.
+
+<p align="center">
+  <img src="docs/screenshots/android/discover-110.png" width="30%" alt="Discover with genre and author choices">
+  <img src="docs/screenshots/android/free-classics.png" width="30%" alt="Wikisource editions and download controls">
+</p>
+
+Preview editions and covers, search Google Books through an optional Vercel fallback, or download one of six English classics through [Wikisource WS Export](https://wikisource.org/wiki/Wikisource:WS_Export). Select **Attach EPUB** on a saved book to add your own copy and keep the journal.
+
 ## Book controls
 
 Hold a cover to open quick actions. Tap once for book details, notes and reviews.

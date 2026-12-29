@@ -150,6 +150,11 @@ export async function unpack(file: File) {
       [b.cfi, b.review, b.shelf, b.status, b.isbn].some(
         (v) => v != null && typeof v !== 'string'
       ) ||
+      [b.catalogWork, b.catalogEdition, b.bookLanguage, b.wikisource].some(
+        (v) => v != null && typeof v !== 'string'
+      ) ||
+      (b.subjects != null &&
+        (!Array.isArray(b.subjects) || b.subjects.some((v: unknown) => typeof v !== 'string'))) ||
       (b.cover && !/^data:image\/(?:jpeg|webp|png);base64,/.test(b.cover)) ||
       (b.places &&
         (!Array.isArray(b.places) ||

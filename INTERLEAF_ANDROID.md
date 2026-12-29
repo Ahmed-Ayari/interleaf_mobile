@@ -1,8 +1,14 @@
 # Interleaf for Android
 
-**Status** · [Interleaf 1.0.1](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.1) (Android build 3). The signed upgrade on the Galaxy A52s retained the three visible personal books and removed the sample titles from view. The Galaxy Tab S7 FE is reserved for automatic update testing. [Release notes](mobile/RELEASE-1.0.1.md).
+**Status** · [Interleaf 1.0.1](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.1) (Android build 3). The signed upgrade on the Galaxy A52s retained the three visible personal books and removed the sample titles from view. The owner confirmed that the Galaxy Tab S7 FE automatically updated from 1.0.0 to 1.0.1. [Release notes](mobile/RELEASE-1.0.1.md).
 
 [Repository](https://github.com/Ahmed-Ayari/interleaf_mobile) · [Mobile code](https://github.com/Ahmed-Ayari/interleaf_mobile/tree/main/mobile) · [Build instructions](https://github.com/Ahmed-Ayari/interleaf_mobile/blob/main/mobile/README.md)
+
+## 1.1.0 release candidate
+
+Android build 4 adds Discover previews, subject recommendations, ISBN lookup, EPUB attachment, six free classics and an optional Google Books search through Vercel. [Release notes](mobile/RELEASE-1.1.0.md) · [Implementation and tests](mobile/PLAN-1.1.0.md).
+
+The signed 1.0.1 to 1.1.0 upgrade retained the Android 15 emulator library and progress. The automatic update from GitHub remains untested for this draft.
 
 ## Project description
 

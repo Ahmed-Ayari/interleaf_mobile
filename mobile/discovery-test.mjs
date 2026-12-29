@@ -2,7 +2,10 @@ import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -47,7 +50,8 @@ try {
   await search()
   await tap('Add to Want to read')
   await tap('View in library')
-  await page.getByText('Similar books').waitFor()
+  await page.getByRole('heading', { name: 'Similar books', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Find similar books', exact: true }).waitFor()
   await tap('Favorite')
   await page.reload()
   await search()

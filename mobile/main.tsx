@@ -21,7 +21,16 @@ import { Settings, Guide } from './Settings'
 import { prefs, usePreferences, getFont, change, t } from './preferences'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import { SearchField } from './SearchField'
-import { BookEditor, Notes, stateOf, bookProgress, statuses, Sheet } from './organize'
+import {
+  BookEditor,
+  Notes,
+  stateOf,
+  bookFormat,
+  bookProgress,
+  statuses,
+  Sheet,
+  ChoiceRow
+} from './organize'
 import {
   readNative,
   readerSource,
@@ -110,6 +119,44 @@ const samples: Book[] = fixtures
       time: 0
     }))
   : []
+function dismissDialog(dialog: HTMLDialogElement) {
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+}
+
+// A dialog's backdrop targets the dialog itself, as does padding inside it.
+function backdrop(event: MouseEvent) {
+  const el = event.target
+  if (!(el instanceof HTMLDialogElement) || !el.open) return
+  const r = el.getBoundingClientRect()
+  if (
+    event.clientX < r.left ||
+    event.clientX >= r.right ||
+    event.clientY < r.top ||
+    event.clientY >= r.bottom
+  )
+    return el
+}
+let pressedBackdrop: HTMLDialogElement | undefined
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    pressedBackdrop = backdrop(event)
+  },
+  true
+)
+document.addEventListener(
+  'click',
+  (event) => {
+    const dialog = pressedBackdrop
+    pressedBackdrop = undefined
+    if (dialog && event.detail && backdrop(event) === dialog) {
+      event.stopPropagation()
+      dismissDialog(dialog)
+    }
+  },
+  true
+)
+
 const db = openDB('interleaf', 1, {
   upgrade(d) {
     d.createObjectStore('books')
@@ -275,7 +322,7 @@ function Cover({ book: b }: { book: Book }) {
           </>
         )}
       </svg>
-      <small>{b.manual ? t('Record', 'سجل') : b.id.length === 1 ? t('SHORT READ') : 'EPUB'}</small>
+      <small> {bookFormat(b)}</small>
     </div>
   )
 }
@@ -552,13 +599,6 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           className="sheet type"
           aria-labelledby="style-heading"
           onClose={() => settings(false)}
-          onClick={(e) => {
-            if (
-              e.target === e.currentTarget &&
-              e.clientY < e.currentTarget.getBoundingClientRect().top
-            )
-              e.currentTarget.close()
-          }}
         >
           <button type="button" onClick={() => styleDialog.current?.close()}>
             {t('Done')}
@@ -717,6 +757,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       {editing && (
         <Sheet
           title="Save this page"
+          dirty={!!draft.trim()}
           close={() => {
             write('')
             edit(null)
@@ -1061,7 +1102,7 @@ function App() {
       if (transferring.current) return
       const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
       if (modal) {
-        if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close()
+        dismissDialog(modal)
         return
       }
       if (selection) {
@@ -1870,20 +1911,20 @@ function App() {
             <Notes books={[selected]} save={save} open={open} detail />
           </div>
         </div>
-        <Similar books={books} book={selected} show={show} />
-        {prefs().online && (
-          <Discover
-            key={selected.id}
-            seed={selected}
-            books={books}
-            show={(id) => {
-              show(id)
-              window.scrollTo(0, 0)
-            }}
-            read={open}
-            add={saveCatalogBook}
-          />
-        )}
+        <Similar key={selected.id} books={books} book={selected} show={show}>
+          {prefs().online && (
+            <Discover
+              seed={selected}
+              books={books}
+              show={(id) => {
+                show(id)
+                window.scrollTo(0, 0)
+              }}
+              read={open}
+              add={saveCatalogBook}
+            />
+          )}
+        </Similar>
       </main>
     )
   const available = books.filter((b) => !b.manual && !['Dropped', 'Finished'].includes(stateOf(b)))
@@ -1926,9 +1967,6 @@ function App() {
           }}
           onPointerDown={(e) => {
             menuPress.current = true
-          }}
-          onClick={(e) => {
-            if (menuPress.current && e.target === e.currentTarget) e.currentTarget.close()
           }}
         >
           <button
@@ -2315,42 +2353,32 @@ function App() {
                           </button>
                         ))}
                       </nav>
-                      <label className="note-field">
-                        {t('Shelf')}
-                        <select
-                          aria-label={t('Shelf')}
-                          value={shelf}
-                          onChange={(e) => {
-                            selectShelf(e.target.value)
-                            showShelves(false)
-                            closePanel()
-                          }}
-                        >
-                          <option value="">{t('All shelves')}</option>
-                          {shelves.map((x) => (
-                            <option key={x} value={x}>
-                              {x}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="note-field">
-                        {t('Sort')}
-                        <select
-                          value={order}
-                          onChange={(e) => {
-                            sort(e.target.value)
-                            showShelves(false)
-                            closePanel()
-                          }}
-                        >
-                          {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
-                            <option key={x} value={x}>
-                              {t(x)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <ChoiceRow
+                        label={t('Shelf')}
+                        value={shelf}
+                        options={[
+                          ['', t('All shelves')],
+                          ...shelves.map((name): [string, string] => [name, name])
+                        ]}
+                        choose={(name) => {
+                          selectShelf(name)
+                          showShelves(false)
+                          closePanel()
+                        }}
+                      />
+                      <ChoiceRow
+                        label={t('Sort')}
+                        value={order}
+                        options={['Recent', 'Title', 'Author', 'Rating'].map((key) => [
+                          key,
+                          t(key)
+                        ])}
+                        choose={(key) => {
+                          sort(key)
+                          showShelves(false)
+                          closePanel()
+                        }}
+                      />
                       <div className="actions">
                         <button onClick={() => openCollection()}>{t('Reset filters')}</button>
                         <button className="add" onClick={closePanel}>

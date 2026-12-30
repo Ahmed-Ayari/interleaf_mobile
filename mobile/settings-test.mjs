@@ -1,7 +1,10 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -26,10 +29,12 @@ try {
   await tap('Dark theme')
   await tap('Indigo · Accent color')
   await snap('preferences')
-  await page.locator('select').first().selectOption('ar')
+  await page.locator('.choice-row').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'العربية' }).click()
   await page.waitForSelector('html[dir=rtl]')
   await snap('arabic')
-  await page.locator('select').first().selectOption('en')
+  await page.locator('.choice-row').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'English' }).click()
   for (const name of ['Online lookups', 'Daily activity', 'Track reading time'])
     await page.getByRole('switch', { name }).tap()
   await page

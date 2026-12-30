@@ -4,7 +4,7 @@ import { t, prefs } from './preferences'
 import { IsbnScanner } from './IsbnScanner'
 import { SearchField } from './SearchField'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
-import { X, PenLine, NotebookPen, Pencil, BookOpen, ChevronRight } from 'lucide-react'
+import { Check, X, PenLine, NotebookPen, Pencil, BookOpen, ChevronRight } from 'lucide-react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { quoteCard, markdown, deliver } from './transfer'
@@ -13,10 +13,62 @@ export const statuses = ['Want to read', 'Reading', 'Finished', 'Dropped']
 export function stateOf(b: Book) {
   return b.status || (b.cfi ? 'Reading' : statuses[0])
 }
+export function bookFormat(b: Book) {
+  return b.manual ? t('Record', 'سجل') : b.id.length === 1 ? t('SHORT READ') : 'EPUB'
+}
 export function bookProgress(b: Book) {
   if (stateOf(b) === 'Want to read') return 0
   return stateOf(b) === 'Finished' ? 1 : Math.min(1, Math.max(0, b.fraction || 0))
 }
+export function ChoiceRow({
+  label,
+  value,
+  options,
+  choose
+}: {
+  label: string
+  value: string
+  options: [string, string][]
+  choose: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        className="choice-row"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        {label}
+        <bdi>{options.find(([key]) => key === value)?.[1]}</bdi>
+        <ChevronRight size={18} />
+      </button>
+      {open && (
+        <Sheet title={label} close={() => setOpen(false)}>
+          <div className="menu-list">
+            {options.map(([key, text]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={value === key}
+                onClick={() => {
+                  setOpen(false)
+                  choose(key)
+                }}
+              >
+                <bdi>{text}</bdi>
+                {value === key && <Check size={18} />}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 export function Sheet({
   title,
   close,
@@ -248,7 +300,11 @@ export function BookEditor({
           <button
             className="cover-preview"
             type="button"
-            aria-label={t('Change cover')}
+            aria-label={
+              book
+                ? t('Change cover') + ' · ' + book.title + ' ' + bookFormat(book)
+                : t('Change cover')
+            }
             onClick={() => coverPicker.current?.click()}
           >
             {b.cover ? <img src={b.cover} alt="" /> : preview}

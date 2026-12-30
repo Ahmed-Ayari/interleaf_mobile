@@ -18,7 +18,7 @@ import {
   X
 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
-import { Sheet } from './organize'
+import { Sheet, ChoiceRow } from './organize'
 import { UpdateControls, type useUpdates } from './updates'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { change, prefs, setFont, t, type Preferences } from './preferences'
@@ -333,37 +333,33 @@ export function Settings({
             ))}
           </div>
         </div>
-        <label className="pref-line">
-          {t('Language', 'اللغة')}
-          <select value={p.language} onChange={(e) => change({ language: e.target.value })}>
-            <option value="en">English</option>
-            <option value="ar">العربية</option>
-          </select>
-        </label>
+        <ChoiceRow
+          label={t('Language', 'اللغة')}
+          value={p.language}
+          options={[
+            ['en', 'English'],
+            ['ar', 'العربية']
+          ]}
+          choose={(language) => change({ language })}
+        />
       </Group>
       <Group icon={<House />} title={t('Home screen', 'الشاشة الرئيسية')}>
         {home.map(([key, label]) => (
           <Toggle key={key} label={label} value={p[key]} update={(v) => change({ [key]: v })} />
         ))}
         {p.shelf && (
-          <label className="pref-line">
-            {t('Home collection', 'مجموعة الرئيسية')}
-            <select
-              value={p.homeCollection}
-              onChange={(e) => change({ homeCollection: e.target.value })}
-            >
-              {homeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option === 'All' ? t('Recent') : t(option)}
-                </option>
-              ))}
-              {shelves.map((name) => (
-                <option key={name} value={'shelf:' + name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ChoiceRow
+            label={t('Home collection', 'مجموعة الرئيسية')}
+            value={p.homeCollection}
+            options={[
+              ...homeOptions.map((key): [string, string] => [
+                key,
+                key === 'All' ? t('Recent') : t(key)
+              ]),
+              ...shelves.map((name): [string, string] => ['shelf:' + name, name])
+            ]}
+            choose={(homeCollection) => change({ homeCollection })}
+          />
         )}
         <button className="pref-line" onClick={guide}>
           {t('Show getting started guide', 'عرض دليل البداية')}

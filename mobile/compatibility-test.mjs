@@ -1,7 +1,10 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   for (const [width, height, scale, lang] of [
@@ -37,7 +40,11 @@ try {
       assert.ok(overflow <= 1, screen + ' overflow ' + overflow + ' at ' + width + ' ' + lang)
     }
     await page.locator('.preferences-trigger').tap()
-    await page.locator('select').first().selectOption(lang)
+    await page.locator('.choice-row').first().click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: lang === 'ar' ? 'العربية' : 'English' })
+      .click()
     await check('settings')
     await page.locator('header button').first().tap()
     for (const i of [1, 2, 3, 0]) {

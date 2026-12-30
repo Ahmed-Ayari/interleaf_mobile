@@ -41,7 +41,7 @@ export function ShelfName({
   const duplicate = names.some((n) => n !== initial && shelfKey(n) === shelfKey(name))
   const title = initial ? 'Rename shelf' : 'Create shelf'
   return (
-    <Sheet title={title} close={close}>
+    <Sheet title={title} close={close} dirty={name !== initial}>
       <form
         className="fields book-editor"
         onSubmit={(e) => {

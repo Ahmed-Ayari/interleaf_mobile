@@ -123,7 +123,15 @@ try {
     await click('Add manually')
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.locator('.shelf-field button').click()
-    await page.keyboard.press('Escape')
+    await page.touchscreen.tap(6, 6)
+    await page.locator('dialog dialog').waitFor({ state: 'detached' })
+    let warned = false
+    page.once('dialog', async (dialog) => {
+      warned = dialog.message() === 'Discard changes?'
+      await dialog.dismiss()
+    })
+    await page.touchscreen.tap(6, 6)
+    assert(warned)
     assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), title)
     await click('Save book')
     await click('Back')

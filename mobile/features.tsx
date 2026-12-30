@@ -254,6 +254,7 @@ function match(a: Book, b: Book) {
   return sharedSubject(a, b) ? 1 : 0
 }
 export function Similar({
+  children,
   book,
   books,
   show
@@ -261,12 +262,15 @@ export function Similar({
   book: Book
   books: Book[]
   show: (id: string) => void
+  children: React.ReactNode
 }) {
+  const [expanded, expand] = useState(false)
+  const online = !!children && topicsFor(book).length > 0
   const related = books
     .filter((b) => b.id !== book.id && match(book, b) && stateOf(b) !== 'Dropped')
     .sort((a, b) => match(book, b) - match(book, a))
     .slice(0, 3)
-  if (!related.length) return null
+  if (!related.length && !online) return null
   return (
     <>
       <h3>{t('Similar books', 'كتب مشابهة')}</h3>
@@ -293,6 +297,15 @@ export function Similar({
           </div>
         </button>
       ))}
+      {online &&
+        (expanded || !related.length ? (
+          children
+        ) : (
+          <button className="shelf-link" onClick={() => expand(true)}>
+            {t('Find more', 'البحث عن المزيد')}
+            <ChevronRight size={18} />
+          </button>
+        ))}
     </>
   )
 }
@@ -583,11 +596,7 @@ export function Discover({
           )}
           {(seed || !query) && (
             <div className="suggest-topics">
-              <h3>
-                {seed
-                  ? t('Find similar books', 'البحث عن كتب مشابهة')
-                  : t('Explore by interest', 'استكشف حسب الاهتمام')}
-              </h3>
+              {!seed && <h3>{t('Explore by interest', 'استكشف حسب الاهتمام')}</h3>}
               <p>
                 {t(
                   'Choose an author or topic to search Open Library.',

@@ -35,6 +35,7 @@ main {
 }
 [data-mode='dark'] main {
   color-scheme: dark;
+  --field-ring: var(--ink);
 }
 main .hero {
   background: radial-gradient(
@@ -57,6 +58,7 @@ main .search-action:enabled {
 }
 main .dock,
 main dialog,
+main dialog.tools,
 main .search-field,
 main .filters select,
 main textarea,
@@ -72,8 +74,8 @@ main .days,
 main .entry span,
 main .catalogue-hint,
 main .catalogue-result div,
-main .search-field input::placeholder,
-main .fields input::placeholder {
+main input::placeholder,
+main textarea::placeholder {
   color: var(--sub);
 }
 main .dock button[aria-current],
@@ -124,7 +126,7 @@ main > header {
   padding: 16px;
   margin: 16px 0;
 }
-.pref-group h2,
+.pref-group > h2,
 .guide small,
 .prefs-end {
   display: flex;
@@ -134,12 +136,12 @@ main > header {
   margin: 0 0 10px;
   font-weight: 600;
 }
-.pref-group h2 {
+.pref-group > h2 {
   font-size: 17px;
   letter-spacing: 0;
   text-transform: none;
 }
-.pref-group h2 svg {
+.pref-group > h2 svg {
   width: 19px;
 }
 .preferences .pref-line,
@@ -164,7 +166,6 @@ main > header {
 .pref-line bdi {
   overflow-wrap: anywhere;
 }
-.pref-line select,
 .pref-line input[type='time'],
 .pref-line span {
   margin: 0;
@@ -522,7 +523,7 @@ main .dock button:active:not(:disabled) {
 }
 main .fields > label,
 main .activityMore label,
-main .tools label:has(> input:not([type='file']), > select) {
+main .tools label:where(:not(.note-field)):has(> input:not([type='file']), > select) {
   background: var(--wash);
   color: var(--ink);
 }
@@ -1309,11 +1310,6 @@ main .library-toolbar button {
   font-size: 14px;
   min-width: 0;
 }
-main .library-toolbar button[aria-pressed='true'],
-main .menu-list button[aria-pressed='true'] {
-  background: var(--brand);
-  color: white;
-}
 main .library-selection {
   margin: 0 0 12px;
   flex-wrap: wrap;
@@ -1423,9 +1419,52 @@ main .pref-line:has(.swatches) {
   flex-wrap: wrap;
   height: auto;
 }
-main .pref-line select {
+main .choice-row,
+main .menu-list button {
+  user-select: none;
+}
+main .choice-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  text-align: start;
+  font: inherit;
+}
+main .choice-row + .choice-row,
+main .pref-line + .choice-row,
+main .choice-row + .pref-line {
+  border-top: 1px solid var(--line);
+}
+main .choice-row bdi {
+  margin-inline-start: auto;
   max-width: 55%;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--accent);
+}
+main .choice-row svg {
+  flex: none;
+  color: var(--sub);
+}
+[dir='rtl'] .choice-row svg {
+  transform: scaleX(-1);
+}
+main .sheet .choice-row + .actions {
+  margin-top: 12px;
+}
+main .book-filters {
+  margin-bottom: 10px;
+}
+main .sheet .menu-list button[aria-pressed='true'],
+main .library-toolbar button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
 }
 main .book-state {
   display: grid;
@@ -1471,7 +1510,6 @@ main .sheet .editor-footer {
   border-top: 1px solid var(--line);
 }
 main dialog.tools:has(.book-editor) {
-  background: var(--panel);
   scroll-padding-bottom: 90px;
 }
 main .cover-preview {

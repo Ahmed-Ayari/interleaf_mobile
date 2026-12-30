@@ -11,12 +11,15 @@ type Status = {
 }
 type Progress = {
   state: 'checking' | 'fallback' | 'downloading' | 'verifying'
+  received: number
+  size: number
   progress: number
   attempt: number
 }
 const plugin = registerPlugin<{
   status(options: { check: boolean; manual: boolean }): Promise<Status>
   configure(options: { idle: boolean; auto: boolean }): Promise<void>
+  cancel(): Promise<void>
   install(): Promise<void>
   addListener(
     event: 'updateProgress',
@@ -69,6 +72,8 @@ export function useUpdates(auto: boolean, idle: boolean) {
     busy,
     progress,
     check,
+    cancel: () =>
+      plugin.cancel().catch(() => set((old) => ({ ...old, state: 'failed', error: 'connection' }))),
     install: () =>
       plugin.install().catch((error: unknown) =>
         set((old) => ({
@@ -89,6 +94,11 @@ export function UpdateControls({
 }) {
   const { status: s, busy, progress, check, install } = updates
   const errors: Record<string, string> = {
+    cancelled: t('Download cancelled.', 'أُلغي التنزيل.'),
+    interrupted: t(
+      'Download interrupted. Retry to download the complete file.',
+      'انقطع التنزيل. أعد المحاولة لتحميل الملف كاملًا.'
+    ),
     timeout: t('The update server timed out. Try again.', 'انتهت مهلة خادم التحديث. حاول مجددًا.'),
     connection: t('Could not connect to the update server.', 'تعذر الاتصال بخادم التحديث.'),
     rateLimited: t(
@@ -161,7 +171,11 @@ export function UpdateControls({
             onClick={() => (s.version ? install() : check(true))}
           >
             {busy
-              ? t('Checking…', 'جارٍ الفحص…')
+              ? progress?.state === 'downloading'
+                ? t('Downloading…', 'جارٍ التنزيل…')
+                : progress?.state === 'verifying'
+                  ? t('Verifying…', 'جارٍ التحقق…')
+                  : t('Checking…', 'جارٍ الفحص…')
               : s.state === 'permission'
                 ? t('Review permission', 'مراجعة الإذن')
                 : s.version
@@ -186,11 +200,20 @@ export function UpdateControls({
               ' · ' + t('Retry', 'إعادة المحاولة') + ' ' + progress?.attempt}
           </p>
           {progress?.state === 'downloading' && (
-            <progress
-              aria-label={t('Download progress', 'تقدم التنزيل')}
-              max={100}
-              value={progress.progress}
-            />
+            <>
+              <bdi>
+                {(progress.received / 1048576).toFixed(1)} / {(progress.size / 1048576).toFixed(1)}{' '}
+                {t('MB', 'م.ب')}
+              </bdi>
+              <progress
+                aria-label={t('Download progress', 'تقدم التنزيل')}
+                max={100}
+                value={progress.progress}
+              />
+              <button className="pref-line" onClick={updates.cancel}>
+                {t('Cancel download', 'إلغاء التنزيل')}
+              </button>
+            </>
           )}
         </div>
       ) : (

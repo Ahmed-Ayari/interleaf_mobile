@@ -2,7 +2,10 @@ import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -28,14 +31,8 @@ try {
   }
   const tap = async (name) => {
     const action = page.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = page.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = page.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (name === 'Add manually') await page.locator('header .add').click()
+    if (name === 'Backup') await page.locator('.library-toolbar button').last().click()
     await action.tap()
   }
   await check('home')
@@ -69,7 +66,7 @@ try {
   }
   await tap('Dark theme')
   await check('dark')
-  await page.locator('select').selectOption('ar')
+  await page.locator('select').first().selectOption('ar')
   await check('Arabic')
   await page.setViewportSize({ width: 800, height: 1024 })
   await check('tablet')
@@ -102,7 +99,7 @@ try {
     })
     db.close()
   })
-  await page.locator('select').selectOption('en')
+  await page.locator('select').first().selectOption('en')
   await page.reload()
   await page.locator('.hero').waitFor()
   const start = Date.now()

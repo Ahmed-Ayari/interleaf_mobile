@@ -1,7 +1,10 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -18,14 +21,8 @@ try {
   page.on('dialog', (dialog) => dialog.accept())
   const click = async (name) => {
     const action = page.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = page.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = page.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (['Add manually', 'Create shelf'].includes(name)) await page.locator('header .add').click()
+    if (name === 'Backup') await page.locator('.library-toolbar button').last().click()
     await action.click()
   }
   await page.goto(server.resolvedUrls.local[0])
@@ -54,7 +51,7 @@ try {
   await click('Add manually')
   await page.getByLabel('Title', { exact: true }).fill('Field notebook')
   await page.getByLabel('Author', { exact: true }).fill('Test Writer')
-  assert.equal(await page.locator('input[list]').inputValue(), 'Research')
+  assert.equal(await page.locator('.shelf-field button bdi').innerText(), 'Research')
   await page.locator('dialog select').selectOption('Finished')
   await click('Save book')
   await click('Write review')
@@ -100,14 +97,7 @@ try {
   clean.on('dialog', (dialog) => dialog.accept())
   const tap = async (name) => {
     const action = clean.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = clean.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = clean.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (name === 'Backup') await clean.locator('.library-toolbar button').last().click()
     await action.click()
   }
   await clean.goto(server.resolvedUrls.local[0])
@@ -119,6 +109,7 @@ try {
   await tap('Journal')
   await clean.getByText('Return to the orchard').waitFor()
   await tap('Library')
+  await tap('Filters')
   await tap('Imported')
   await clean.locator('.item button').first().click()
   await clean.locator('.detail .add').click()
@@ -126,7 +117,7 @@ try {
   await clean.close()
   await click('Close')
   await page.locator('.item button').first().click()
-  await page.locator('.edit-book').click()
+  await click('Book actions')
   await click('Delete book')
   await click('Backup')
   await page.getByLabel('Restore file').setInputFiles({
@@ -141,6 +132,7 @@ try {
   await page.reload()
   await click('Library')
   await page.getByText('Field notebook', { exact: true }).first().waitFor()
+  await click('Filters')
   await click('Imported')
   assert.equal(await page.locator('.item').count(), 1)
   assert.deepEqual(errors, [])

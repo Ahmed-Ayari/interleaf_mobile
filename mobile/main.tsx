@@ -1,3 +1,4 @@
+import { ShelfList, ShelfName, ShelfPicker, matchesBook, shelfNames, shelfKey } from './shelves'
 import { Classics } from './Classics'
 import { googleImage, useCatalogCover } from './catalog'
 import { useReadingTime } from './readingTime'
@@ -6,7 +7,11 @@ import {
   Settings2,
   Trash2,
   Pencil,
+  ScanBarcode,
   Info,
+  ChevronDown,
+  ListChecks,
+  Check,
   CheckCircle2,
   SlidersHorizontal,
   MoreHorizontal
@@ -16,7 +21,7 @@ import { Settings, Guide } from './Settings'
 import { prefs, usePreferences, getFont, change, t } from './preferences'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import { SearchField } from './SearchField'
-import { BookEditor, Notes, stateOf, bookProgress, Sheet } from './organize'
+import { BookEditor, Notes, stateOf, bookProgress, statuses, Sheet } from './organize'
 import {
   readNative,
   readerSource,
@@ -160,8 +165,25 @@ async function finishAttachment() {
   }
   await d.delete('files', 'pending-attachment')
 }
+// IndexedDB commits the entire selection and a replay marker together.
+async function finishBatch() {
+  const d = await db
+  const pending: { updated: string[]; deleted: string[]; files: string[] } | undefined =
+    await d.get('files', 'pending-batch')
+  if (!pending) return
+  for (const id of pending.updated) {
+    const { cover, ...record } = await d.get('books', id)
+    await storage.put({ record })
+  }
+  for (const id of pending.deleted) await storage.remove({ id })
+  for (const id of pending.files) await eraseNative(id).catch(() => {})
+  await d.delete('files', 'pending-batch')
+}
 async function library(): Promise<Book[]> {
-  if (native) await finishAttachment()
+  if (native) {
+    await finishAttachment()
+    await finishBatch()
+  }
   const base: Book[] = await (await db).getAll('books')
   if (!native) return base
   const { records } = await storage.list()
@@ -169,7 +191,7 @@ async function library(): Promise<Book[]> {
   for (const b of base) {
     const saved = map.get(b.id)
     if (!saved) await persist(b)
-    map.set(b.id, { ...b, ...saved })
+    map.set(b.id, saved ? { ...saved, cover: b.cover } : b)
   }
   return [...map.values()]
 }
@@ -440,7 +462,13 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           index: info.section?.current || 0
         })
         setProgress(fraction)
-        current.current = { ...current.current, cfi, fraction, time: Date.now() }
+        current.current = {
+          ...current.current,
+          status: current.current.status === 'Want to read' ? 'Reading' : current.current.status,
+          cfi,
+          fraction,
+          time: Date.now()
+        }
         save(current.current)
       })
       await v.init({ lastLocation: book.cfi, showTextStart: !book.cfi })
@@ -536,6 +564,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             {t('Done')}
           </button>
           <h2 id="style-heading">{t('Reading style')}</h2>
+          <h3>{t('Layout', 'التخطيط')}</h3>
           {reflowable && (supportsSpread || layout === 'double') && (
             <fieldset>
               <legend>{t('Page layout', 'تخطيط الصفحات')}</legend>
@@ -591,6 +620,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               {t('Animations are off while reduced motion is enabled.')}
             </small>
           </fieldset>
+          <h3>{t('Appearance', 'المظهر')}</h3>
           <label>
             {t('Paper')}
             <select
@@ -635,6 +665,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               </label>
             </>
           )}
+          <h3>{t('Typography', 'الخط والنص')}</h3>
           <label>
             {t('Typeface')}
             <select
@@ -684,39 +715,51 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         </dialog>
       )}
       {editing && (
-        <form
-          className="sheet"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const b = editing
-            if (!b.cfi) return
-            current.current = {
-              ...b,
-              places: [
-                { cfi: b.cfi, fraction: b.fraction || 0, text: draft.trim(), date: Date.now() },
-                ...(b.places || [])
-              ]
-            }
-            save(current.current)
+        <Sheet
+          title="Save this page"
+          close={() => {
             write('')
             edit(null)
-            refresh(count + 1)
           }}
         >
-          <h2>{t('Save this page')}</h2>
-          <textarea
-            autoFocus
-            placeholder={t('Add a thought (optional)')}
-            value={draft}
-            onChange={(e) => write(e.target.value)}
-          />
-          <div>
-            <button type="button" onClick={() => edit(null)}>
-              {t('Cancel')}
-            </button>
-            <button className="add">{t('Save to journal')}</button>
-          </div>
-        </form>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const b = editing
+              if (!b.cfi) return
+              current.current = {
+                ...b,
+                places: [
+                  { cfi: b.cfi, fraction: b.fraction || 0, text: draft.trim(), date: Date.now() },
+                  ...(b.places || [])
+                ]
+              }
+              save(current.current)
+              write('')
+              edit(null)
+              refresh(count + 1)
+            }}
+          >
+            <textarea
+              autoFocus
+              placeholder={t('Add a thought (optional)')}
+              value={draft}
+              onChange={(e) => write(e.target.value)}
+            />
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  write('')
+                  edit(null)
+                }}
+              >
+                {t('Cancel')}
+              </button>
+              <button className="add">{t('Save to journal')}</button>
+            </div>
+          </form>
+        </Sheet>
       )}
       {hidden && (
         <button className="show-controls" onClick={() => hide(false)}>
@@ -802,11 +845,13 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
 }
 
 function BookButton({
+  pressed,
   hold,
   tap,
   children,
   className
 }: {
+  pressed?: boolean
   hold: (anchor: HTMLButtonElement) => void
   tap: () => void
   children: React.ReactNode
@@ -830,8 +875,12 @@ function BookButton({
       className={className}
       ref={button}
       data-book-button=""
-      aria-haspopup="dialog"
-      aria-description={t('Hold for quick actions', 'اضغط مطولًا للإجراءات السريعة')}
+      aria-pressed={pressed}
+      aria-haspopup={pressed === undefined ? 'dialog' : undefined}
+      aria-description={
+        (pressed === undefined && t('Hold for quick actions', 'اضغط مطولًا للإجراءات السريعة')) ||
+        undefined
+      }
       onPointerDown={(e) => {
         stop()
         if (!e.isPrimary || e.button !== 0) return
@@ -919,7 +968,7 @@ function App() {
     [filter, choose] = useState('All'),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
-  const [editingBook, editor] = useState(false),
+  const [editingBook, editor] = useState<boolean | 'scan'>(false),
     [data, manage] = useState(false),
     [notice, report] = useState('')
   const [shelf, selectShelf] = useState(''),
@@ -933,13 +982,59 @@ function App() {
       return []
     }
   })
-  const [creatingShelf, createShelf] = useState(false)
-  const [shelfName, renameShelf] = useState('')
-  const [libraryTools, showLibraryTools] = useState(false)
-  const [libraryActions, showLibraryActions] = useState(false)
-  const shelves = [
-    ...new Set([...createdShelves, ...books.map((b) => b.shelf).filter((x): x is string => !!x)])
-  ].sort()
+  const [shelfView, showShelves] = useState(false)
+  const [panel, setPanel] = useState<
+    | 'create'
+    | 'manage'
+    | 'rename'
+    | 'merge'
+    | 'move'
+    | 'details'
+    | 'status'
+    | 'bulk'
+    | 'add'
+    | 'filters'
+    | 'actions'
+  >()
+  const [managed, manageShelf] = useState('')
+  const [selection, selectBooks] = useState<Set<string>>()
+  const [moving, moveBooks] = useState<Book[]>([])
+  const [destination, setDestination] = useState('')
+  const chosen = selection ? books.filter((b) => selection.has(b.id)) : []
+  const closePanel = () => {
+    setPanel(undefined)
+    moveBooks([])
+  }
+  const shelves = shelfNames([...createdShelves, ...books.map((b) => b.shelf || '')])
+  const homeShelf = p.homeCollection.startsWith('shelf:') ? p.homeCollection.slice(6) : ''
+  const homeFilter = homeShelf ? 'All' : p.homeCollection
+  function openCollection(name = '', status = 'All') {
+    go('Library')
+    showShelves(false)
+    selectShelf(name)
+    choose(status)
+    search('')
+    sort('Recent')
+    closePanel()
+    window.scrollTo(0, 0)
+  }
+  function startSelecting(first?: Book, to = '') {
+    if (tab !== 'Library' || to || shelfView) openCollection()
+    closePanel()
+    setQuick(undefined)
+    setDestination(to)
+    selectBooks(new Set(first ? [first.id] : []))
+  }
+  function toggleBook(id: string) {
+    const next = new Set(selection)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    selectBooks(next)
+  }
+  function move(rows: Book[]) {
+    moveBooks(rows)
+    setPanel('move')
+  }
   const [recovery, checkpoint] = useState<number>()
   const [detail, show] = useState<string>()
   const selected = books.find((b) => b.id === detail)
@@ -948,6 +1043,8 @@ function App() {
     p.updates,
     ready &&
       !quick &&
+      !panel &&
+      !selection &&
       tab === 'Home' &&
       !active &&
       !detail &&
@@ -962,9 +1059,14 @@ function App() {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
       if (transferring.current) return
-      const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
+      const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
       if (modal) {
-        modal.close()
+        if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close()
+        return
+      }
+      if (selection) {
+        if (destination) openCollection(destination)
+        selectBooks(undefined)
         return
       }
       const cancel = document.querySelector<HTMLButtonElement>('.sheet button[type="button"]')
@@ -973,13 +1075,14 @@ function App() {
       else if (active) open(undefined)
       else if (detail) show(undefined)
       else if (query) search('')
+      else if (tab === 'Library' && (shelfView || shelf || filter !== 'All')) openCollection()
       else if (tab !== 'Home') go('Home')
       else Android.minimizeApp()
     })
     return () => {
       void listener.then((l) => l.remove())
     }
-  }, [preferences, active, tab, query, detail])
+  }, [preferences, active, tab, query, detail, selection, shelfView, shelf, filter, destination])
   const [syncPending, retrySync] = useState(false)
   const transferring = useRef(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -1011,8 +1114,10 @@ function App() {
     if (!stored.length) return
     const d = await db
     const byId = new Map(stored.map((b) => [b.id, b]))
-    const blob = await backup(stored, (id) =>
-      byId.get(id)?.onDisk ? readNative(id) : d.get('files', id)
+    const blob = await backup(
+      stored,
+      (id) => (byId.get(id)?.onDisk ? readNative(id) : d.get('files', id)),
+      shelves
     )
     const stamp = Date.now()
     await d.put(
@@ -1038,49 +1143,119 @@ function App() {
       stale = true
     }
   }, [ready, active, books, busy])
-  async function remove(b: Book) {
+  async function commitBooks(updated: Book[], names = shelves, deleted: Book[] = []) {
+    if (transferring.current || busy || !ready) return false
+    transferring.current = true
+    wait(true)
+    warn('')
+    try {
+      if (deleted.length) await snapshot(books)
+      const d = await db
+      const tx = d.transaction(['books', 'files'], 'readwrite')
+      const records = tx.objectStore('books'),
+        files = tx.objectStore('files')
+      const catalog = shelfNames(names)
+      const writes: Promise<unknown>[] = [tx.done, files.put(catalog, 'shelves')]
+      for (const b of updated) writes.push(records.put(b, b.id))
+      for (const b of deleted) writes.push(records.delete(b.id), files.delete(b.id))
+      if (native && (updated.length || deleted.length))
+        writes.push(
+          files.put(
+            {
+              updated: updated.map((b) => b.id),
+              deleted: deleted.map((b) => b.id),
+              files: deleted.filter((b) => b.onDisk).map((b) => b.id)
+            },
+            'pending-batch'
+          )
+        )
+      await Promise.all(writes)
+      if (native)
+        try {
+          await finishBatch()
+        } catch {
+          retrySync(true)
+          return false
+        }
+      const replacements = new Map(updated.map((b) => [b.id, b]))
+      const removed = new Set(deleted.map((b) => b.id))
+      for (const b of deleted) if (b.id.length === 1) localStorage.setItem('hidden/' + b.id, '1')
+      set((old) => old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b))
+      setCreatedShelves(catalog)
+      selectBooks(undefined)
+      closePanel()
+      return true
+    } catch {
+      alert(t('Could not save changes. Check device storage.'))
+      return false
+    } finally {
+      wait(false)
+      transferring.current = false
+    }
+  }
+  async function remove(rows: Book[]) {
+    const title =
+      rows.length === 1
+        ? '“' + rows[0].title + '”'
+        : rows.length + t(' selected books', ' كتب محددة')
     if (
       !confirm(
         t(
-          'Delete “' +
-            b.title +
-            '” from your library? Its local copy, notes and review will be removed.',
-          'هل تريد حذف «' + b.title + '» من مكتبتك مع نسخته المحلية وملاحظاته ومراجعته؟'
+          'Delete ' + title + ' and their files, notes and reviews?',
+          'حذف ' + title + ' والملفات والملاحظات والمراجعات؟'
         )
       )
     )
       return
-    try {
-      const d = await db
-      try {
-        await snapshot(books)
-      } catch {
-        if (
-          !confirm(
-            t(
-              'Could not create a recovery copy. Delete anyway?',
-              'تعذّر إنشاء نسخة استعادة. هل تريد الحذف رغم ذلك؟'
-            )
-          )
-        )
-          return
-      }
-      if (native) await storage.remove({ id: b.id })
-      const tx = d.transaction(['books', 'files'], 'readwrite')
-      await Promise.all([
-        tx.objectStore('books').delete(b.id),
-        tx.objectStore('files').delete(b.id),
-        tx.done
-      ])
-      if (b.onDisk) await eraseNative(b.id).catch(() => warn('File cleanup incomplete.'))
-      if (b.id.length === 1) localStorage.setItem('hidden/' + b.id, '1')
-      set((old) => old.filter((x) => x.id !== b.id))
+    if (await commitBooks([], shelves, rows)) {
       show(undefined)
       editor(false)
-      selectShelf('')
-    } catch {
-      alert(t('Could not remove this book.', 'تعذّر حذف هذا الكتاب.'))
     }
+  }
+  async function changeShelf(next: string) {
+    if (
+      !next &&
+      !confirm(
+        t(
+          'Delete this shelf? All books will stay in your library.',
+          'حذف الرف؟ ستبقى الكتب في المكتبة.'
+        )
+      )
+    )
+      return
+    if (
+      panel === 'merge' &&
+      !confirm(
+        t(
+          'Move all books to “' + next + '” and remove “' + managed + '”?',
+          'نقل الكتب إلى «' + next + '» وحذف الرف «' + managed + '»؟'
+        )
+      )
+    )
+      return
+    const affected = books.filter((b) => shelfKey(b.shelf) === shelfKey(managed))
+    const names = shelves.filter((name) => name !== managed)
+    if (next) names.push(next)
+    if (
+      await commitBooks(
+        affected.map((b) => ({ ...b, shelf: next })),
+        names
+      )
+    ) {
+      if (homeShelf === managed) change({ homeCollection: next ? 'shelf:' + next : 'All' })
+      if (shelf === managed) selectShelf(next)
+    }
+  }
+  async function assign(rows: Book[], name: string) {
+    if (
+      (await commitBooks(
+        rows.map((b) => ({ ...b, shelf: name })),
+        [...shelves, name]
+      )) &&
+      selection &&
+      name
+    )
+      openCollection(name)
   }
   async function transfer(file?: File) {
     wait(true)
@@ -1092,45 +1267,58 @@ function App() {
           'Interleaf-' + new Date().toISOString().slice(0, 10) + '.interleaf',
           await backup(
             books.filter((b) => !samples.includes(b)),
-            (id) => (books.find((b) => b.id === id)?.onDisk ? readNative(id) : d.get('files', id))
+            (id) => (books.find((b) => b.id === id)?.onDisk ? readNative(id) : d.get('files', id)),
+            shelves
           )
         )
         report('Backup prepared. Keep a copy outside the app.')
       } else {
-        const rows = (await unpack(file)).filter(
+        const archive = await unpack(file)
+        const restored = shelfNames([
+          ...shelves,
+          ...archive.shelves,
+          ...archive.records.map((row) => row.book.shelf || '')
+        ])
+        const rows = archive.records.filter(
           ({ book }) =>
             (fixtures || !/^[012]$/.test(book.id)) &&
             !books.some((b) => b.id === book.id && !samples.includes(b))
         )
-        if (!rows.length) {
+        if (!rows.length && restored.length === shelves.length) {
           report('All books already exist. Nothing changed.')
           return
         }
         if (
           !confirm(
             t(
-              'Restore ' + rows.length + ' books? Existing records will be kept.',
+              'Restore shelves and ' + rows.length + ' books? Existing records will be kept.',
               'هل تريد استعادة الكتب (' + rows.length + ')؟ ستبقى السجلات الحالية.'
             )
           )
         )
           return
         const tx = d.transaction(['books', 'files'], 'readwrite')
-        const writes: Promise<unknown>[] = [tx.done]
+        const writes: Promise<unknown>[] = [
+          tx.done,
+          tx.objectStore('files').put(restored, 'shelves')
+        ]
         for (const row of rows) {
           writes.push(tx.objectStore('books').put(row.book, row.book.id))
           if (row.file) writes.push(tx.objectStore('files').put(row.file, row.book.id))
         }
         await Promise.all(writes)
+        setCreatedShelves(restored)
         set((old) => [
           ...rows.map((r) => r.book),
           ...old.filter((b) => !rows.some((r) => r.book.id === b.id))
         ])
         report(
-          t(
-            'Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'),
-            'تمت استعادة الكتب (' + rows.length + ').'
-          )
+          !rows.length
+            ? t('Shelves restored.', 'تمت استعادة الرفوف.')
+            : t(
+                'Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'),
+                'تمت استعادة الكتب (' + rows.length + ').'
+              )
         )
       }
     } catch {
@@ -1145,7 +1333,11 @@ function App() {
   }
   useEffect(() => {
     library()
-      .then((rows) =>
+      .then(async (rows) => {
+        const stored = await (await db).get('files', 'shelves')
+        const names = shelfNames([...(stored ?? createdShelves), ...rows.map((b) => b.shelf || '')])
+        setCreatedShelves(names)
+        if (homeShelf && !names.includes(homeShelf)) change({ homeCollection: 'All' })
         set(
           [
             ...rows.filter((b) => fixtures || !/^[012]$/.test(b.id)),
@@ -1154,29 +1346,47 @@ function App() {
             )
           ].sort((a, b) => b.time - a.time)
         )
-      )
+      })
       .then(() => loaded(true))
       .catch(async () => {
         warn('Local storage unavailable.')
         if (
           native &&
-          (await db.then((d) => d.get('files', 'pending-attachment')).catch(() => false))
+          (await db
+            .then((d) =>
+              Promise.all([
+                d.get('files', 'pending-attachment'),
+                d.get('files', 'pending-batch')
+              ]).then((values) => values.some(Boolean))
+            )
+            .catch(() => false))
         )
           retrySync(true)
       })
   }, [])
   useEffect(() => {
-    if (shelf && !createdShelves.includes(shelf) && !books.some((b) => b.shelf === shelf))
+    if (
+      shelf &&
+      !createdShelves.includes(shelf) &&
+      !books.some((b) => shelfKey(b.shelf) === shelfKey(shelf))
+    )
       selectShelf('')
   }, [books, shelf, createdShelves])
   function save(b: Book) {
+    if (b.shelf && !createdShelves.some((name) => shelfKey(name) === shelfKey(b.shelf))) {
+      const names = shelfNames([...shelves, b.shelf])
+      setCreatedShelves(names)
+      db.then((d) => d.put('files', names, 'shelves')).catch(() =>
+        warn('Could not save changes. Check device storage.')
+      )
+    }
     set((old) => [b, ...old.filter((x) => x.id !== b.id)].sort((a, b) => b.time - a.time))
     persist(b).catch(() => warn('Could not save changes. Check device storage.'))
   }
   function toggleFinished(b: Book) {
     save({
       ...b,
-      status: stateOf(b) === 'Finished' ? (b.cfi ? 'Reading' : 'Want to read') : 'Finished'
+      status: stateOf(b) === 'Finished' ? 'Want to read' : 'Finished'
     })
   }
   async function add(file: File, staged?: string, target?: Book, wikisource?: string) {
@@ -1208,6 +1418,7 @@ function App() {
       const b: Book = {
         id,
         onDisk: native,
+        shelf: tab === 'Library' && !shelfView ? shelf : '',
         wikisource,
         cover,
         title: label(m.title) || file.name.slice(0, -5),
@@ -1352,7 +1563,7 @@ function App() {
       ])
       set((old) => [b, ...old])
       choose('All')
-      selectShelf('')
+      showShelves(false)
       search('')
       const current = { ...b }
       if (native) importedFiles.set(current, file)
@@ -1371,7 +1582,7 @@ function App() {
       <main>
         <p role="alert">
           {t(
-            'Attachment saved. Restart to finish updating the library.',
+            'Restart to finish updating the library.',
             'تم حفظ المرفق. أعد التشغيل لإكمال تحديث المكتبة.'
           )}
         </p>
@@ -1385,6 +1596,7 @@ function App() {
   if (preferences)
     return (
       <Settings
+        shelves={shelves}
         focusUpdates={preferences === 'updates'}
         updates={updates}
         p={p}
@@ -1426,9 +1638,124 @@ function App() {
     await persist(b)
     set((old) => [b, ...old])
   }
+  const dialogs = (
+    <>
+      {panel === 'details' && selected && (
+        <Sheet title="Book actions" close={closePanel}>
+          <div className="menu-list">
+            <button
+              className="edit-book"
+              onClick={() => {
+                closePanel()
+                editor(true)
+              }}
+            >
+              <Pencil />
+              {t('Edit book')}
+            </button>
+            <button className="danger" onClick={() => remove([selected])}>
+              <Trash2 />
+              {t('Delete book')}
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {panel === 'status' && (
+        <Sheet title="Status" close={closePanel}>
+          <div className="menu-list">
+            {statuses.map((status) => (
+              <button
+                key={status}
+                aria-pressed={
+                  selected
+                    ? stateOf(selected) === status
+                    : chosen.every((b) => stateOf(b) === status)
+                }
+                onClick={() =>
+                  commitBooks((selected ? [selected] : chosen).map((b) => ({ ...b, status })))
+                }
+              >
+                {t(status)}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {panel === 'move' && (
+        <ShelfPicker
+          names={shelves}
+          value={moving.length === 1 ? moving[0].shelf || '' : undefined}
+          close={closePanel}
+          choose={(name) => assign(moving, name)}
+        />
+      )}
+      {panel === 'create' && (
+        <ShelfName
+          names={shelves}
+          close={closePanel}
+          submit={async (name) => {
+            if (await commitBooks([], [...shelves, name])) openCollection(name)
+          }}
+        />
+      )}
+      {panel === 'rename' && (
+        <ShelfName names={shelves} initial={managed} close={closePanel} submit={changeShelf} />
+      )}
+      {panel === 'merge' && (
+        <ShelfPicker
+          merge
+          names={shelves.filter((name) => name !== managed)}
+          choose={changeShelf}
+          close={closePanel}
+        />
+      )}
+      {panel === 'manage' && (
+        <Sheet title="Manage shelf" close={closePanel}>
+          <h3 dir="auto">{managed}</h3>
+          <div className="menu-list">
+            <button disabled={!books.length} onClick={() => startSelecting(undefined, managed)}>
+              {t('Add books', 'إضافة كتب')}
+            </button>
+            <button
+              onClick={() => {
+                change({ shelf: true, homeCollection: 'shelf:' + managed })
+                closePanel()
+              }}
+            >
+              {t('Show on Home', 'عرض في الرئيسية')}
+              {homeShelf === managed && p.shelf && <Check />}
+            </button>
+            <button onClick={() => setPanel('rename')}>{t('Rename shelf')}</button>
+            {shelves.length > 1 && (
+              <button onClick={() => setPanel('merge')}>{t('Merge shelves')}</button>
+            )}
+            <button className="danger" onClick={() => changeShelf('')}>
+              {t('Delete shelf')}
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {panel === 'bulk' && (
+        <Sheet title="Book actions" close={closePanel}>
+          <div className="menu-list">
+            <button onClick={() => commitBooks(chosen.map((b) => ({ ...b, marked: true })))}>
+              {t('Add to favorites', 'إضافة إلى المفضلة')}
+            </button>
+            <button onClick={() => commitBooks(chosen.map((b) => ({ ...b, marked: false })))}>
+              {t('Remove from favorites', 'إزالة من المفضلة')}
+            </button>
+            <button className="danger" onClick={() => remove(chosen)}>
+              {t('Delete')}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
   if (selected)
     return (
       <main className="detail" inert={busy} aria-busy={busy}>
+        {dialogs}
         {editingBook && (
           <BookEditor
             book={selected}
@@ -1438,7 +1765,7 @@ function App() {
               save(b)
               editor(false)
             }}
-            remove={remove}
+            preview={<Cover book={selected} />}
           />
         )}
         {error && <p role="alert">{t(error)}</p>}
@@ -1446,23 +1773,24 @@ function App() {
           <button aria-label={t('Back')} onClick={() => show(undefined)}>
             <ArrowLeft />
           </button>
-          {t('Book details')}
-          <button
-            aria-label={t('Favorite')}
-            onClick={() => save({ ...selected, marked: !selected.marked })}
-          >
-            <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
-          </button>
+          <strong>{t('Book details')}</strong>
+          <div className="detail-actions">
+            <button
+              aria-pressed={!!selected.marked}
+              aria-label={t('Favorite')}
+              onClick={() => save({ ...selected, marked: !selected.marked })}
+            >
+              <Bookmark fill={selected.marked ? 'currentColor' : 'none'} />
+            </button>
+            <button aria-label={t('Book actions')} onClick={() => setPanel('details')}>
+              <MoreHorizontal />
+            </button>
+          </div>
         </header>
         <div className="book-layout">
           <div className="book-overview">
             <Cover book={selected} />
             <div>
-              <div className="book-state">
-                {t(stateOf(selected))}
-                {selected.shelf && ' · ' + selected.shelf}
-                {stateOf(selected) === 'Finished' && ' · 100%'}
-              </div>
               <h2 dir="auto">{selected.title}</h2>
               <span dir="auto">
                 {selected.author === 'Unknown author' ? t(selected.author) : selected.author}
@@ -1480,6 +1808,32 @@ function App() {
                   </button>
                 ))}
               </div>
+              <div className="book-state">
+                <button
+                  aria-label={t('Status') + ' · ' + t(stateOf(selected))}
+                  onClick={() => setPanel('status')}
+                >
+                  <span>{t(stateOf(selected))}</span>
+                  <ChevronDown size={16} />
+                </button>
+                <button
+                  aria-label={t('Shelf') + ' · ' + (selected.shelf || t('No shelf'))}
+                  onClick={() => move([selected])}
+                >
+                  <span dir="auto">{selected.shelf || t('No shelf')}</span>
+                  <ChevronDown size={16} />
+                </button>
+              </div>
+              {(selected.cfi || selected.status === 'Finished') && (
+                <div className="book-progress">
+                  <progress
+                    aria-label={t('Reading progress')}
+                    max={1}
+                    value={bookProgress(selected)}
+                  />
+                  <bdi>{Math.round(bookProgress(selected) * 100)}%</bdi>
+                </div>
+              )}
               {selected.manual ? (
                 <>
                   <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
@@ -1501,27 +1855,9 @@ function App() {
               ) : (
                 <button className="add" onClick={() => open(selected)}>
                   <BookOpen size={19} />
-                  {selected.cfi
-                    ? t('Resume') + ' · ' + Math.round(bookProgress(selected) * 100) + '%'
-                    : t('Start reading')}
-                </button>
-              )}
-            </div>
-            <div className="book-tools">
-              <button onClick={() => toggleFinished(selected)}>
-                <CheckCircle2 size={17} />
-                {stateOf(selected) === 'Finished'
-                  ? t('Mark unread', 'وضع علامة غير مقروء')
-                  : t('Mark as read', 'وضع علامة مقروء')}
-              </button>
-              <button className="edit-book" onClick={() => editor(true)}>
-                <Pencil size={17} />
-                {t('Edit book')}
-              </button>
-              {!editingBook && (
-                <button className="delete-book" onClick={() => remove(selected)}>
-                  <Trash2 size={17} />
-                  {t('Delete book')}
+                  {selected.status === 'Finished'
+                    ? t('Open book', 'فتح الكتاب')
+                    : t(selected.cfi ? 'Resume' : 'Start reading')}
                 </button>
               )}
             </div>
@@ -1550,20 +1886,18 @@ function App() {
         )}
       </main>
     )
-  const latest = books.find((b) => b.cfi && !b.manual) || books.find((b) => !b.manual)
+  const available = books.filter((b) => !b.manual && !['Dropped', 'Finished'].includes(stateOf(b)))
+  const latest =
+    available.find((b) => stateOf(b) === 'Reading' && b.cfi) || available.find((b) => !b.cfi)
+  const featured = tab === 'Home' && p.featured && latest
+  const homeBooks = books.filter((b) => matchesBook(b, homeFilter, homeShelf))
   const shown =
     tab === 'Home'
-      ? books
+      ? homeBooks.filter((b) => b !== featured || p.homeCollection !== 'All')
       : books
           .filter(
             (b) =>
-              (filter === 'All' ||
-                (filter === 'Saved'
-                  ? b.marked
-                  : filter === 'Imported'
-                    ? !b.manual && b.id.length > 1
-                    : stateOf(b) === filter)) &&
-              (!shelf || b.shelf === shelf) &&
+              matchesBook(b, filter, shelf) &&
               [b.title, b.author, b.isbn, b.shelf]
                 .join(' ')
                 .toLowerCase()
@@ -1579,7 +1913,8 @@ function App() {
                   : b.time - a.time
           )
   return (
-    <main data-tab={tab}>
+    <main data-tab={tab} aria-busy={busy} inert={busy && !data}>
+      {dialogs}
       {quick && (
         <dialog
           ref={popup}
@@ -1606,6 +1941,19 @@ function App() {
             {stateOf(quick) === 'Finished'
               ? t('Mark unread', 'وضع علامة غير مقروء')
               : t('Mark as read', 'وضع علامة مقروء')}
+          </button>
+          <button
+            onClick={() => {
+              setQuick(undefined)
+              move([quick])
+            }}
+          >
+            <LibraryBig />
+            {t('Move to shelf')}
+          </button>
+          <button onClick={() => startSelecting(quick)}>
+            <ListChecks />
+            {t('Select books')}
           </button>
           <button
             onClick={() => {
@@ -1641,7 +1989,7 @@ function App() {
             className="delete-book"
             onClick={() => {
               setQuick(undefined)
-              void remove(quick)
+              void remove([quick])
             }}
           >
             <Trash2 />
@@ -1653,6 +2001,7 @@ function App() {
         <BookEditor
           shelves={shelves}
           initialShelf={shelf}
+          startScanner={editingBook === 'scan'}
           close={() => editor(false)}
           save={(b) => {
             save(b)
@@ -1661,48 +2010,51 @@ function App() {
           }}
         />
       )}
-      {creatingShelf && (
-        <Sheet title="Create shelf" close={() => createShelf(false)}>
-          <form
-            className="book-editor fields"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const name = shelfName.trim()
-              if (!name) return
-              const next = [...new Set([...createdShelves, name])]
-              try {
-                localStorage.setItem('interleaf-shelves', JSON.stringify(next))
-                setCreatedShelves(next)
-                selectShelf(name)
-                choose('All')
-                search('')
-                createShelf(false)
-              } catch {
-                warn('Could not save changes. Check device storage.')
-              }
-            }}
-          >
-            <label>
-              {t('Shelf name', 'اسم الرف')}
-              <input
-                required
-                maxLength={80}
-                value={shelfName}
-                onChange={(e) => renameShelf(e.target.value)}
-              />
-            </label>
-            <button className="add" disabled={!shelfName.trim()}>
-              {t('Create shelf', 'إنشاء رف')}
+      {panel === 'add' && (
+        <Sheet title="Add to library" close={closePanel}>
+          <div className="menu-list">
+            <button
+              onClick={() => {
+                closePanel()
+                picker.current?.click()
+              }}
+            >
+              <BookOpen />
+              {t('Import')} EPUB
             </button>
-          </form>
+            <button
+              onClick={() => {
+                closePanel()
+                if (shelfView) openCollection()
+                editor(true)
+              }}
+            >
+              <Pencil />
+              {t('Add manually')}
+            </button>
+            <button
+              onClick={() => {
+                closePanel()
+                if (shelfView) openCollection()
+                editor('scan')
+              }}
+            >
+              <ScanBarcode />
+              {t('Scan ISBN')}
+            </button>
+            <button onClick={() => setPanel('create')}>
+              <LibraryBig />
+              {t('Create shelf')}
+            </button>
+          </div>
         </Sheet>
       )}
       {data && (
         <Sheet title="Library backup" close={() => manage(false)}>
           <p>
             {t(
-              'Includes books, EPUB files, covers and journal entries. Store the unencrypted file privately. Restore adds missing books only.',
-              'تشمل النسخة الكتب وملفات EPUB والأغلفة واليوميات. احفظ الملف غير المشفّر في مكان خاص. تُضاف الكتب المفقودة فقط.'
+              'Includes shelves, books, EPUB files, covers and journal entries. Store the unencrypted file privately. Restore adds missing books only.',
+              'تشمل النسخة الرفوف والكتب وملفات EPUB والأغلفة واليوميات. احفظ الملف غير المشفّر في مكان خاص. تُضاف الكتب المفقودة فقط.'
             )}
           </p>
           <div className="actions">
@@ -1746,34 +2098,71 @@ function App() {
           <p role="status">{t(busy ? 'Working…' : notice)}</p>
         </Sheet>
       )}
-      <header>
-        <h1>
-          <Leaf className="brand-leaf" aria-hidden="true" />
-          {t('Interleaf')}
-        </h1>
-        <button
-          className="preferences-trigger"
-          aria-label={t('Settings')}
-          onClick={() => configure(true)}
-        >
-          <Settings2 size={21} />
-        </button>
-        <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
-          <Plus size={18} />
-          {t(busy ? 'Adding…' : 'Import')}
-        </button>
-        <input
-          hidden
-          type="file"
-          ref={picker}
-          accept=".epub,application/epub+zip"
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) add(f)
-            e.target.value = ''
-          }}
-        />
-      </header>
+      {selection ? (
+        <header className="select-heading">
+          <button
+            aria-label={t('Cancel')}
+            onClick={() => {
+              if (destination) openCollection(destination)
+              selectBooks(undefined)
+            }}
+          >
+            <X />
+          </button>
+          <strong role="status">
+            {chosen.length} {t('selected', 'محدد')}
+          </strong>
+          <button
+            onClick={() => {
+              const next = new Set(selection)
+              const all = shown.every((b) => selection.has(b.id))
+              for (const b of shown)
+                if (all) next.delete(b.id)
+                else next.add(b.id)
+              selectBooks(next)
+            }}
+            disabled={!shown.length}
+          >
+            {shown.length > 0 && shown.every((b) => selection.has(b.id))
+              ? t('Deselect all', 'إلغاء التحديد')
+              : t('Select all', 'تحديد الكل')}
+          </button>
+        </header>
+      ) : (
+        <header>
+          <h1>
+            <Leaf className="brand-leaf" aria-hidden="true" />
+            {t('Interleaf')}
+          </h1>
+          <button
+            className="preferences-trigger"
+            aria-label={t('Settings')}
+            onClick={() => configure(true)}
+          >
+            <Settings2 size={21} />
+          </button>
+          <button
+            className="add"
+            aria-haspopup={tab === 'Library' ? 'dialog' : undefined}
+            disabled={busy}
+            onClick={() => (tab === 'Library' ? setPanel('add') : picker.current?.click())}
+          >
+            <Plus size={18} />
+            {busy ? t('Adding…') : tab === 'Library' ? t('Add', 'إضافة') : t('Import')}
+          </button>
+          <input
+            hidden
+            type="file"
+            ref={picker}
+            accept=".epub,application/epub+zip"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) add(f)
+              e.target.value = ''
+            }}
+          />
+        </header>
+      )}
       {error && <p role="alert">{t(error)}</p>}
       {tab === 'Home' && updates.status.version && (
         <button className="pref-line" onClick={() => configure('updates')}>
@@ -1797,7 +2186,7 @@ function App() {
         <>
           {tab === 'Home' && (
             <div className="home-overview">
-              {p.featured && latest && !query && (
+              {featured && (
                 <BookButton
                   className="hero"
                   hold={(el) => showQuick(latest, el)}
@@ -1809,13 +2198,9 @@ function App() {
                     <h2>{latest.title}</h2>
                     <span>
                       {latest.author === 'Unknown author' ? t(latest.author) : latest.author}
-                      {latest.cfi || stateOf(latest) === 'Finished'
-                        ? ' · ' + Math.round(bookProgress(latest) * 100) + '%'
-                        : ''}
+                      {latest.cfi ? ' · ' + Math.round(bookProgress(latest) * 100) + '%' : ''}
                     </span>
-                    {(latest.cfi || stateOf(latest) === 'Finished') && (
-                      <progress max={1} value={bookProgress(latest)} />
-                    )}
+                    {latest.cfi && <progress max={1} value={bookProgress(latest)} />}
                     <b>
                       {t(latest.cfi ? 'Resume' : 'Start reading')} <ArrowRight size={17} />
                     </b>
@@ -1838,91 +2223,75 @@ function App() {
           {tab === 'Home' && !p.guide && !p.featured && !p.activity && !p.shelf && (
             <button onClick={() => configure(true)}>{t('Customize home', 'تخصيص الرئيسية')}</button>
           )}
-          {(tab !== 'Home' || p.shelf) && (
+          {(tab !== 'Home' ||
+            (p.shelf && (shown.length > 0 || !featured || !homeBooks.length))) && (
             <>
-              <div className="heading">
-                <h2>{t(tab === 'Home' ? 'On your shelf' : 'My library')}</h2>
-                {tab === 'Home' && (
-                  <button onClick={() => go('Library')}>
-                    {t('View all')} <ChevronRight size={16} />
-                  </button>
-                )}
-              </div>
+              {!selection && (
+                <div className="heading">
+                  <h2>
+                    {tab === 'Home'
+                      ? homeShelf || t(homeFilter === 'All' ? 'On your shelf' : homeFilter)
+                      : t('My library')}
+                  </h2>
+                  {tab === 'Home' && (
+                    <button onClick={() => openCollection(homeShelf, homeFilter)}>
+                      {t('View all')} <ChevronRight size={16} />
+                    </button>
+                  )}
+                </div>
+              )}
               {tab === 'Library' && (
                 <>
-                  <SearchField
-                    label="Search library"
-                    placeholder={t('Search by title or author')}
-                    value={query}
-                    onChange={search}
-                  />
-                  <div className="library-toolbar">
-                    <button
-                      onClick={() => {
-                        showLibraryTools(!libraryTools)
-                        showLibraryActions(false)
-                      }}
-                      aria-expanded={libraryTools}
-                    >
-                      <SlidersHorizontal size={17} /> {t('Filters', 'التصفية')}
-                      {filter !== 'All' || shelf || order !== 'Recent' ? ' •' : ''}
-                    </button>
-                    <button
-                      onClick={() => {
-                        renameShelf('')
-                        createShelf(true)
-                      }}
-                    >
-                      <Plus size={17} /> {t('Create shelf', 'إنشاء رف')}
-                    </button>
-                    <button
-                      aria-label={t('Library actions', 'إجراءات المكتبة')}
-                      aria-expanded={libraryActions}
-                      onClick={() => {
-                        showLibraryActions(!libraryActions)
-                        showLibraryTools(false)
-                      }}
-                    >
-                      <MoreHorizontal size={20} />
-                    </button>
-                  </div>
-                  {libraryActions && (
-                    <div className="actions library-actions library-panel">
-                      <button onClick={() => editor(true)}>{t('Add manually')}</button>
+                  {!selection && (
+                    <div className="library-toolbar">
                       <button
+                        aria-expanded={panel === 'filters'}
+                        aria-haspopup="dialog"
+                        onClick={() => setPanel('filters')}
+                      >
+                        <SlidersHorizontal size={18} />
+                        {t('Filters', 'التصفية')}
+                      </button>
+                      <button
+                        aria-pressed={shelfView}
                         onClick={() => {
-                          report('')
-                          manage(true)
+                          showShelves(!shelfView)
+                          search('')
                         }}
                       >
-                        {t('Backup')}
+                        <LibraryBig size={18} />
+                        {shelfView ? t('Books', 'الكتب') : t('Shelves')}
+                      </button>
+                      <button
+                        aria-label={t('Library actions', 'إجراءات المكتبة')}
+                        aria-expanded={panel === 'actions'}
+                        onClick={() => setPanel('actions')}
+                      >
+                        <MoreHorizontal size={20} />
                       </button>
                     </div>
                   )}
-                  {(filter !== 'All' || shelf || order !== 'Recent') && (
-                    <div className="library-selection">
-                      <span>
-                        {[
-                          filter !== 'All' ? t(filter) : '',
-                          shelf,
-                          order !== 'Recent' ? t(order) : ''
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      <button
-                        onClick={() => {
-                          choose('All')
-                          selectShelf('')
-                          sort('Recent')
-                        }}
-                      >
-                        {t('Show all', 'عرض الكل')}
-                      </button>
-                    </div>
+                  {panel === 'actions' && (
+                    <Sheet title="Library actions" close={closePanel}>
+                      <div className="menu-list">
+                        <button disabled={!books.length} onClick={() => startSelecting()}>
+                          <ListChecks />
+                          {t('Select books')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            closePanel()
+                            report('')
+                            manage(true)
+                          }}
+                        >
+                          {t('Backup')}
+                        </button>
+                      </div>
+                    </Sheet>
                   )}
-                  {libraryTools && (
-                    <div className="library-panel">
+                  {panel === 'filters' && (
+                    <Sheet title="Sort and filter" close={closePanel}>
                       <nav className="book-filters" aria-label={t('Filter books')}>
                         {[
                           'All',
@@ -1933,16 +2302,29 @@ function App() {
                           'Finished',
                           'Dropped'
                         ].map((f) => (
-                          <button key={f} aria-pressed={f === filter} onClick={() => choose(f)}>
+                          <button
+                            key={f}
+                            aria-pressed={f === filter}
+                            onClick={() => {
+                              choose(f)
+                              showShelves(false)
+                              closePanel()
+                            }}
+                          >
                             {t(f)}
                           </button>
                         ))}
                       </nav>
-                      <div className="actions filters">
+                      <label className="note-field">
+                        {t('Shelf')}
                         <select
                           aria-label={t('Shelf')}
                           value={shelf}
-                          onChange={(e) => selectShelf(e.target.value)}
+                          onChange={(e) => {
+                            selectShelf(e.target.value)
+                            showShelves(false)
+                            closePanel()
+                          }}
                         >
                           <option value="">{t('All shelves')}</option>
                           {shelves.map((x) => (
@@ -1951,10 +2333,16 @@ function App() {
                             </option>
                           ))}
                         </select>
+                      </label>
+                      <label className="note-field">
+                        {t('Sort')}
                         <select
-                          aria-label={t('Sort')}
                           value={order}
-                          onChange={(e) => sort(e.target.value)}
+                          onChange={(e) => {
+                            sort(e.target.value)
+                            showShelves(false)
+                            closePanel()
+                          }}
                         >
                           {['Recent', 'Title', 'Author', 'Rating'].map((x) => (
                             <option key={x} value={x}>
@@ -1962,113 +2350,205 @@ function App() {
                             </option>
                           ))}
                         </select>
+                      </label>
+                      <div className="actions">
+                        <button onClick={() => openCollection()}>{t('Reset filters')}</button>
+                        <button className="add" onClick={closePanel}>
+                          {t('Done')}
+                        </button>
                       </div>
-                    </div>
+                    </Sheet>
+                  )}
+                  {shelfView ? (
+                    <ShelfList
+                      books={books}
+                      names={shelves}
+                      open={(name) => openCollection(name)}
+                      manage={(name) => {
+                        manageShelf(name)
+                        setPanel('manage')
+                      }}
+                      create={() => setPanel('create')}
+                    />
+                  ) : (
+                    <>
+                      {selection && (destination || !chosen.length) && (
+                        <p className="selection-hint">
+                          {destination ? (
+                            <>
+                              {t('Move to ', 'نقل إلى ')}
+                              <bdi>{destination}</bdi>
+                            </>
+                          ) : (
+                            t('Tap books to select them.', 'اضغط على الكتب لتحديدها.')
+                          )}
+                        </p>
+                      )}
+                      <SearchField
+                        label="Search library"
+                        placeholder={t('Search by title or author')}
+                        value={query}
+                        onChange={search}
+                      />
+                      {!selection && (filter !== 'All' || shelf || order !== 'Recent') && (
+                        <div className="library-selection">
+                          <span>
+                            {[
+                              shelf,
+                              filter === 'All' ? '' : t(filter),
+                              order === 'Recent' ? '' : t(order)
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                          {shelf && books.length > 0 && (
+                            <button onClick={() => startSelecting(undefined, shelf)}>
+                              {t('Add books', 'إضافة كتب')}
+                            </button>
+                          )}
+                          <button onClick={() => openCollection()}>{t('Reset filters')}</button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </>
               )}
-              <section>
-                {shown.slice(0, tab === 'Home' ? 6 : limit).map((b) => (
-                  <div key={b.id} className="item">
-                    <BookButton hold={(el) => showQuick(b, el)} tap={() => show(b.id)}>
-                      <Cover book={b} />
-                      <strong>{b.title}</strong>
-                      <span dir="auto">
-                        {b.author === 'Unknown author' ? t(b.author) : b.author}
-                      </span>
-                      {(stateOf(b) === 'Finished' || bookProgress(b) > 0) && (
-                        <small className="tile-progress">
-                          {Math.round(bookProgress(b) * 100)}% · {t(stateOf(b))}
-                        </small>
-                      )}
-                    </BookButton>
-                    <button
-                      className="mark"
-                      aria-label={t('Save', 'حفظ') + ' ' + b.title}
-                      aria-pressed={!!b.marked}
-                      onClick={() => save({ ...b, marked: !b.marked })}
-                    >
-                      <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
-                    </button>
-                    <button
-                      className="tile-menu"
-                      aria-label={t('Quick actions', 'إجراءات سريعة') + ' · ' + b.title}
-                      onClick={(e) => showQuick(b, e.currentTarget)}
-                    >
-                      <MoreHorizontal size={20} />
-                    </button>
-                  </div>
-                ))}
-              </section>
-              {tab === 'Library' && shown.length > limit && (
-                <button className="collect" onClick={() => showMore((n) => n + 48)}>
-                  {t('Show more books', 'عرض المزيد من الكتب')} · {limit} / {shown.length}
-                </button>
-              )}
-              {ready && !shown.length && (
-                <div className="empty-library">
-                  <LibraryBig aria-hidden />
-                  <p role="status">
-                    {t(
-                      query.trim()
-                        ? 'No matching books.'
-                        : shelf
-                          ? 'No matching books on this shelf.'
-                          : filter === 'Saved'
-                            ? 'Tap a bookmark to save a book.'
-                            : filter === 'Reading'
-                              ? 'Open a book to start reading.'
-                              : filter === 'Imported'
-                                ? 'Import an EPUB to add it here.'
-                                : filter !== 'All'
-                                  ? t('No books marked “', 'لا توجد كتب بحالة «') +
-                                    t(filter) +
-                                    t('”.', '».')
-                                  : 'Add a book to get started.'
-                    )}
-                  </p>
-                  {tab === 'Library' && (filter !== 'All' || shelf || query) && (
-                    <button
-                      onClick={() => {
-                        selectShelf('')
-                        choose('All')
-                        search('')
-                      }}
-                    >
-                      {t('Reset filters')}
+              {!(tab === 'Library' && shelfView) && (
+                <>
+                  <section>
+                    {shown.slice(0, tab === 'Home' ? 6 : limit).map((b) => (
+                      <div key={b.id} className="item">
+                        <BookButton
+                          pressed={selection?.has(b.id)}
+                          hold={(el) => (selection ? toggleBook(b.id) : showQuick(b, el))}
+                          tap={() => (selection ? toggleBook(b.id) : show(b.id))}
+                        >
+                          <Cover book={b} />
+                          <strong>{b.title}</strong>
+                          <span dir="auto">
+                            {b.author === 'Unknown author' ? t(b.author) : b.author}
+                          </span>
+                          {(stateOf(b) === 'Finished' || bookProgress(b) > 0) && (
+                            <small className="tile-progress">
+                              {Math.round(bookProgress(b) * 100)}% · {t(stateOf(b))}
+                            </small>
+                          )}
+                        </BookButton>
+                        {selection ? (
+                          <i className="selection-check" aria-hidden="true">
+                            {selection.has(b.id) && <Check size={19} />}
+                          </i>
+                        ) : (
+                          <button
+                            className="mark"
+                            aria-label={t('Save', 'حفظ') + ' ' + b.title}
+                            aria-pressed={!!b.marked}
+                            onClick={() => save({ ...b, marked: !b.marked })}
+                          >
+                            <Bookmark size={17} fill={b.marked ? 'currentColor' : 'none'} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                  {tab === 'Library' && shown.length > limit && (
+                    <button className="collect" onClick={() => showMore((n) => n + 48)}>
+                      {t('Show more books', 'عرض المزيد من الكتب')} · {limit} / {shown.length}
                     </button>
                   )}
-                </div>
+                  {ready && !shown.length && (
+                    <div className="empty-library">
+                      <LibraryBig aria-hidden />
+                      <p role="status">
+                        {t(
+                          tab === 'Home' && p.homeCollection !== 'All'
+                            ? t(
+                                'No books in this collection yet.',
+                                'لا توجد كتب في هذه المجموعة بعد.'
+                              )
+                            : query.trim()
+                              ? 'No matching books.'
+                              : shelf
+                                ? 'No matching books on this shelf.'
+                                : filter === 'Saved'
+                                  ? 'Tap a bookmark to save a book.'
+                                  : filter === 'Reading'
+                                    ? 'Open a book to start reading.'
+                                    : filter === 'Imported'
+                                      ? 'Import an EPUB to add it here.'
+                                      : filter !== 'All'
+                                        ? t('No books marked “', 'لا توجد كتب بحالة «') +
+                                          t(filter) +
+                                          t('”.', '».')
+                                        : 'Add a book to get started.'
+                        )}
+                      </p>
+                      {!books.length && tab === 'Library' && (
+                        <button onClick={() => setPanel('add')}>{t('Add to library')}</button>
+                      )}
+                      {tab === 'Home' && homeShelf && books.length > 0 && (
+                        <button onClick={() => startSelecting(undefined, homeShelf)}>
+                          {t('Add books', 'إضافة كتب')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
         </>
       )}
-      <nav className="dock" aria-label={t('Main')}>
-        {(
-          [
-            ['Home', House],
-            ['Library', LibraryBig],
-            ['Discover', Compass],
-            ['Journal', NotebookPen]
-          ] as const
-        ).map(([name, Icon]) => (
+      {selection ? (
+        <nav className="dock bulk-bar" aria-label={t('Book actions')}>
           <button
-            key={name}
-            aria-current={tab === name ? 'page' : undefined}
-            onClick={() => {
-              go(name)
-              selectShelf('')
-              search('')
-              choose('All')
-              window.scrollTo(0, 0)
-            }}
+            disabled={!chosen.length || busy}
+            onClick={() => (destination ? assign(chosen, destination) : move(chosen))}
           >
-            <Icon size={21} />
-            {t(name)}
+            <LibraryBig />
+            {destination ? t('Move selected books', 'نقل الكتب المحددة') : t('Shelf')}
           </button>
-        ))}
-      </nav>
+          {!destination && (
+            <>
+              <button disabled={!chosen.length || busy} onClick={() => setPanel('status')}>
+                <CheckCircle2 />
+                {t('Status')}
+              </button>
+              <button disabled={!chosen.length || busy} onClick={() => setPanel('bulk')}>
+                <MoreHorizontal />
+                {t('More', 'المزيد')}
+              </button>
+            </>
+          )}
+        </nav>
+      ) : (
+        <nav className="dock" aria-label={t('Main')}>
+          {(
+            [
+              ['Home', House],
+              ['Library', LibraryBig],
+              ['Discover', Compass],
+              ['Journal', NotebookPen]
+            ] as const
+          ).map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-current={tab === name ? 'page' : undefined}
+              onClick={() => {
+                go(name)
+                showShelves(false)
+                selectShelf('')
+                search('')
+                choose('All')
+                window.scrollTo(0, 0)
+              }}
+            >
+              <Icon size={21} />
+              {t(name)}
+            </button>
+          ))}
+        </nav>
+      )}
     </main>
   )
 }

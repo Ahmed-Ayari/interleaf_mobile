@@ -15,14 +15,8 @@ try {
   if (!native) await page.goto(server.resolvedUrls.local[0])
   const click = async (name) => {
     const action = page.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = page.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = page.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (name === 'Add manually') await page.locator('header .add').click()
+    if (name === 'Backup') await page.locator('.library-toolbar button').last().click()
     await action.click()
   }
   const manual = async (title) => {
@@ -30,7 +24,14 @@ try {
     await click('Add manually')
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.getByLabel('Author', { exact: true }).fill('Reader')
-    await page.locator('input[list]').fill('My shelf')
+    await page.locator('.shelf-field button').click()
+    if (await page.getByRole('button', { name: 'My shelf', exact: true }).count())
+      await click('My shelf')
+    else {
+      await click('Create shelf')
+      await page.getByLabel('Shelf name').fill('My shelf')
+      await click('Create shelf')
+    }
     await page.locator('dialog select').selectOption('Finished')
     if (title === 'Attachment test')
       await page.locator('input[accept="image/*"]').setInputFiles({
@@ -107,7 +108,7 @@ try {
     })
   assert.match(await attach(true), /Attach/)
   if (interrupted) await page.getByText('Restart', { exact: true }).waitFor()
-  else await page.getByText('Start reading').waitFor()
+  else await page.getByText('Open book').waitFor()
   await page.reload()
   await page.locator('.item button > strong').getByText('Attachment test').click()
   assert.equal(await page.locator('.detail .cover img').getAttribute('src'), image)
@@ -115,10 +116,11 @@ try {
     await page.getByRole('button', { name: '4 stars' }).getAttribute('aria-pressed'),
     'true'
   )
-  await page.getByText('Finished · My shelf').waitFor()
+  await page.getByLabel('Status · Finished').waitFor()
+  await page.getByLabel('Shelf · My shelf').waitFor()
   await page.getByText('Original note').waitFor()
   await page.getByText('First review').waitFor()
-  await click('Start reading')
+  await click('Open book')
   await page.waitForFunction(() => document.querySelector('footer')?.textContent.includes('%'))
   if (native) await page.locator('.show-controls').evaluate((el) => el.click())
   await click('Back to library')
@@ -134,7 +136,7 @@ try {
   assert.equal(await page.locator('.item').count(), 1)
   assert.equal(await page.locator('.mark').getAttribute('aria-pressed'), 'true')
   await page.locator('.item button > strong').click()
-  await page.locator('.detail .add').filter({ hasText: 'Resume' }).waitFor()
+  await page.locator('.detail .add').filter({ hasText: 'Open book' }).waitFor()
   await page.getByText('Original note').waitFor()
   assert.match(
     await page.locator('.formatted').first().innerText(),

@@ -26,10 +26,10 @@ try {
   await tap('Dark theme')
   await tap('Indigo · Accent color')
   await snap('preferences')
-  await page.locator('select').selectOption('ar')
+  await page.locator('select').first().selectOption('ar')
   await page.waitForSelector('html[dir=rtl]')
   await snap('arabic')
-  await page.locator('select').selectOption('en')
+  await page.locator('select').first().selectOption('en')
   for (const name of ['Online lookups', 'Daily activity', 'Track reading time'])
     await page.getByRole('switch', { name }).tap()
   await page

@@ -1,3 +1,4 @@
+import { homeOptions } from './shelves'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -244,6 +245,7 @@ export function Guide({ close, importBook }: { close: () => void; importBook: ()
   )
 }
 export function Settings({
+  shelves,
   focusUpdates,
   updates,
   p,
@@ -252,6 +254,7 @@ export function Settings({
   backup,
   guide
 }: {
+  shelves: string[]
   updates: ReturnType<typeof useUpdates>
   focusUpdates: boolean
   p: Preferences
@@ -342,6 +345,26 @@ export function Settings({
         {home.map(([key, label]) => (
           <Toggle key={key} label={label} value={p[key]} update={(v) => change({ [key]: v })} />
         ))}
+        {p.shelf && (
+          <label className="pref-line">
+            {t('Home collection', 'مجموعة الرئيسية')}
+            <select
+              value={p.homeCollection}
+              onChange={(e) => change({ homeCollection: e.target.value })}
+            >
+              {homeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option === 'All' ? t('Recent') : t(option)}
+                </option>
+              ))}
+              {shelves.map((name) => (
+                <option key={name} value={'shelf:' + name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button className="pref-line" onClick={guide}>
           {t('Show getting started guide', 'عرض دليل البداية')}
           <ChevronRight />

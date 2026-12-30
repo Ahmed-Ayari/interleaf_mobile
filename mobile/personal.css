@@ -763,17 +763,11 @@ main.detail .book-overview .add {
   justify-content: center;
   min-height: 48px;
 }
-main.detail .book-overview > .book-tools,
 .book-journal > .actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
-main.detail .book-overview > .book-tools {
-  border-top: 1px solid var(--line);
-  padding-top: 4px;
-}
-main.detail .book-tools button,
 main.detail .book-journal > .actions button {
   display: flex;
   align-items: center;
@@ -788,12 +782,6 @@ main.detail .book-journal > .actions button {
   background: none;
   border: 0;
   flex-wrap: wrap;
-}
-main.detail .book-tools .delete-book {
-  color: #b33030;
-}
-[data-mode='dark'] main.detail .book-tools .delete-book {
-  color: #ff9898;
 }
 .book-journal {
   padding: 18px;
@@ -1194,40 +1182,6 @@ main .library-toolbar button {
   background: var(--wash);
   color: var(--ink);
 }
-main .library-panel {
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--wash);
-  margin-bottom: 20px;
-}
-main .library-panel .book-filters {
-  flex-wrap: wrap;
-  padding-bottom: 8px;
-}
-main .library-panel .book-filters button {
-  min-height: 44px;
-}
-main .library-panel .filters {
-  margin-bottom: 0;
-}
-main .tile-menu {
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: white;
-}
-main .tile-menu svg {
-  background: #000d;
-  border-radius: 50%;
-  padding: 5px;
-  width: 30px;
-  height: 30px;
-}
 main .tile-progress {
   color: var(--ink);
   font-size: 12px;
@@ -1344,9 +1298,307 @@ main .update-progress progress {
   height: 8px;
   accent-color: var(--accent);
 }
+
+main .library-toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr 48px;
+  margin: 0 0 12px;
+}
+main .library-toolbar button {
+  padding: 0 6px;
+  font-size: 14px;
+  min-width: 0;
+}
+main .library-toolbar button[aria-pressed='true'],
+main .menu-list button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+main .library-selection {
+  margin: 0 0 12px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+main .library-selection span {
+  flex: 1;
+  min-width: 70px;
+  font-weight: 600;
+}
+main .library-selection button {
+  color: var(--accent);
+}
+main .sheet .book-filters {
+  flex-wrap: wrap;
+  padding: 0;
+}
+main .sheet .book-filters button {
+  min-height: 46px;
+}
+main .sheet .menu-list,
+main .sheet .shelf-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  justify-content: stretch;
+}
+main .sheet .shelf-field {
+  font-size: 14px;
+  font-weight: 600;
+}
+main .sheet .shelf-field button {
+  justify-content: space-between;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 400;
+}
+main .menu-list button,
+main .shelf-field button,
+main .shelf-link {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: start;
+  margin: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+main .menu-list button:is(:hover, :focus-visible),
+main .shelf-link:active {
+  background: var(--wash);
+}
+main .menu-list svg,
+.shelf-link svg,
+.shelf-field svg,
+.book-state svg {
+  width: 19px;
+  flex: none;
+}
+main .menu-list .danger {
+  color: #b33030;
+}
+[data-mode='dark'] main .menu-list .danger {
+  color: #ff9898;
+}
+main .shelf-list > div {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+main .shelf-link {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+}
+main .shelf-link bdi {
+  flex: 1;
+}
+main .shelf-list > div > button:last-child {
+  width: 48px;
+  height: 48px;
+}
+main .shelf-list > .shelf-link,
+main[data-tab='Journal'] > .shelf-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+main .detail-actions {
+  display: flex;
+}
+main .detail-actions button,
+main .dock button,
+main .swatches button,
+.sheet .calendar button,
+article header button {
+  min-height: 48px;
+}
+main .swatches button {
+  min-width: 44px;
+}
+main .pref-line:has(.swatches) {
+  flex-wrap: wrap;
+  height: auto;
+}
+main .pref-line select {
+  max-width: 55%;
+  text-overflow: ellipsis;
+}
+main .book-state {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+main .book-state button {
+  min-height: 48px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+}
+main .book-state button span {
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+main .book-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+main .book-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  accent-color: var(--accent);
+}
+main .sheet .editor-footer {
+  position: sticky;
+  bottom: calc(-26px - env(safe-area-inset-bottom));
+  background: var(--panel);
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+  margin-bottom: calc(-26px - env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+main dialog.tools:has(.book-editor) {
+  background: var(--panel);
+  scroll-padding-bottom: 90px;
+}
+main .cover-preview {
+  width: 58px;
+  margin-inline: auto;
+}
+main .cover-preview .cover,
+main .cover-preview img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 6px;
+  margin: 0;
+}
+main .sheet summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+main .sheet h3,
+.heading h2 {
+  overflow-wrap: anywhere;
+}
+main .heading button {
+  flex: none;
+}
+main .item [aria-pressed='true'] .cover {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.selection-check {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  pointer-events: none;
+}
+[aria-pressed='true'] + .selection-check {
+  color: white;
+  background: var(--brand);
+  border-color: white;
+}
+main .selection-hint {
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+}
+main .bulk-bar button:only-child {
+  width: 100%;
+  max-width: none;
+}
+main .bulk-bar button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
+  max-height: 90px;
+  overflow: auto;
+}
+main .select-heading {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 14px;
+}
+main .select-heading button {
+  min-height: 48px;
+  color: var(--accent);
+}
+main .book-editor {
+  grid-template-columns: minmax(0, 1fr);
+}
+article .tools form div {
+  align-items: center;
+  gap: 8px;
+}
+article .tools form textarea {
+  margin: 0 0 8px;
+}
+article .type h3 {
+  font-size: 15px;
+  margin: 18px 0 6px;
+  text-align: start;
+}
 @media (max-height: 580px) {
   main[data-tab='Library']:has(> .search-field input:not(:placeholder-shown))
-    > :is(.library-panel, .library-toolbar, .library-selection) {
+    > :is(header:not(.select-heading), .heading, .library-toolbar) {
     display: none;
   }
+  main[data-tab='Library']:has(> .search-field input:not(:placeholder-shown)) {
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+  main .sheet .editor-footer {
+    position: static;
+  }
+}
+@media (min-width: 850px) {
+  main[data-tab] > section:not(:has(> .item:nth-child(4))) .item .tile-progress {
+    grid-column: 2;
+  }
+}
+
+.sheet .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.sheet .tag-list button {
+  max-width: 100%;
+  gap: 6px;
+  min-height: 44px;
+}
+.sheet .tag-list bdi {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sheet .tag-list svg {
+  flex: none;
+}
+.sheet .note-actions {
+  flex-wrap: wrap;
 }

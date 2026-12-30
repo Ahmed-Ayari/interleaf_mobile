@@ -1,21 +1,17 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 } })
   page.setDefaultTimeout(5000)
   const tap = async (name) => {
     const action = page.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = page.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = page.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (name === 'Add manually') await page.locator('header .add').click()
     await action.click()
   }
   await page.goto(server.resolvedUrls.local[0])

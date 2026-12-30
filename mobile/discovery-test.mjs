@@ -56,6 +56,8 @@ try {
   await page.reload()
   await search()
   await page.getByText('View in library').waitFor()
+  assert.equal(await page.getByText('Picked for you').count(), 0)
+  await page.getByLabel('Catalogue search').fill('')
   await page.getByText('Picked for you').waitFor()
   assert.equal(await page.locator('.entry strong').first().textContent(), 'A new leaf')
   await page.screenshot({ path: 'dist/picks.png' })

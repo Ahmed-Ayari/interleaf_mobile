@@ -8,14 +8,7 @@ try {
   page.setDefaultTimeout(6000)
   const click = async (name) => {
     const action = page.getByRole('button', { name, exact: true })
-    if (['Add manually', 'Backup'].includes(name)) {
-      const menu = page.locator('.library-toolbar button').last()
-      if (await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-    }
-    if (['Finished', 'Imported'].includes(name)) {
-      const filters = page.locator('.library-toolbar button').first()
-      if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
-    }
+    if (name === 'Add manually') await page.locator('header .add').click()
     await action.click()
   }
   let hits = 0

@@ -110,7 +110,11 @@ export async function storeNative(id: string, file: File) {
 export async function eraseNative(id: string) {
   await Filesystem.deleteFile(nativePath(id))
 }
-export async function backup(books: Book[], get: (id: string) => Promise<File | undefined>) {
+export async function backup(
+  books: Book[],
+  get: (id: string) => Promise<File | undefined>,
+  shelves: string[] = []
+) {
   const parts: Blob[] = []
   const rows = []
   for (const b of books) {
@@ -120,7 +124,7 @@ export async function backup(books: Book[], get: (id: string) => Promise<File | 
     rows.push({ book, size: f?.size || 0 })
     if (f) parts.push(f)
   }
-  const manifest = new Blob([JSON.stringify({ format: 'interleaf-mobile-1', rows })])
+  const manifest = new Blob([JSON.stringify({ format: 'interleaf-mobile-1', rows, shelves })])
   if (manifest.size > 64 * 1024 * 1024) throw Error('Manifest too large')
   const size = new DataView(new ArrayBuffer(4))
   size.setUint32(0, manifest.size)
@@ -192,7 +196,9 @@ export async function unpack(file: File) {
     }
   }
   if (pos !== file.size) throw Error()
-  return records
+  const shelves: string[] = manifest.shelves ?? []
+  if (!Array.isArray(shelves) || shelves.some((name) => typeof name !== 'string')) throw Error()
+  return { records, shelves }
 }
 
 export function markdown(books: Book[]) {

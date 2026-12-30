@@ -67,10 +67,26 @@ public class AppUpdates extends Plugin {
             this.retryable = retryable;
         }
     }
-    private void progress(String state, int percent, int attempt) {
+    private volatile boolean cancelled;
+    private volatile HttpsURLConnection activeDownload;
+
+    @PluginMethod public void cancel(PluginCall call) {
+        cancelled = true;
+        HttpsURLConnection connection = activeDownload;
+        if (connection != null) new Thread(connection::disconnect).start();
+        call.resolve();
+    }
+
+    private void ensureActive() throws UpdateFailure {
+        if (cancelled) throw new UpdateFailure("cancelled", false);
+    }
+
+    private void progress(String state, long received, long size, int attempt) {
         JSObject event = new JSObject();
         event.put("state", state);
-        event.put("progress", percent);
+        event.put("progress", size == 0 ? 0 : received * 100 / size);
+        event.put("received", received);
+        event.put("size", size);
         event.put("attempt", attempt);
         notifyListeners("updateProgress", event);
     }
@@ -85,6 +101,10 @@ public class AppUpdates extends Plugin {
                     || host.equals("interleaf-books.vercel.app"))) throw new UpdateFailure("invalidResponse", false);
             HttpsURLConnection connection = (HttpsURLConnection) target.openConnection();
             try {
+                if (digest != null) {
+                    activeDownload = connection;
+                    ensureActive();
+                }
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(10000);
                 connection.setReadTimeout(20000);
@@ -107,22 +127,25 @@ public class AppUpdates extends Plugin {
                     int previous = -1;
                     while ((n = in.read(buffer)) != -1) {
                         if ((total += n) > limit) throw new UpdateFailure("invalidResponse", false);
-                        out.write(buffer, 0, n);
+                        if (digest != null) ensureActive();
+                        try { out.write(buffer, 0, n); }
+                        catch (IOException e) { throw new UpdateFailure("storage", false); }
                         hash.update(buffer, 0, n);
                         if (digest != null) {
                             int percent = (int) (total * 100 / limit);
                             if (percent != previous) {
-                                progress("downloading", percent, attempt);
+                                progress("downloading", total, limit, attempt);
                                 previous = percent;
                             }
                         }
                     }
-                    if (digest != null && (total != limit || !digest.equals(
-                            String.format(java.util.Locale.ROOT, "sha256:%064x", new java.math.BigInteger(1, hash.digest())))))
+                    if (digest != null && total != limit) throw new UpdateFailure("interrupted", true);
+                    if (digest != null && !digest.equals(
+                            String.format(java.util.Locale.ROOT, "sha256:%064x", new java.math.BigInteger(1, hash.digest()))))
                         throw new UpdateFailure("checksum", false);
                     return true;
                 }
-            } finally { connection.disconnect(); }
+            } finally { activeDownload = null; connection.disconnect(); }
         }
         throw new UpdateFailure("invalidResponse", false);
     }
@@ -132,7 +155,7 @@ public class AppUpdates extends Plugin {
     private JSONObject metadata(String url, int attempts) throws Exception {
         for (int attempt = 1; ; attempt++) {
             try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                progress(url.equals(FALLBACK) ? "fallback" : "checking", 0, attempt);
+                progress(url.equals(FALLBACK) ? "fallback" : "checking", 0, 0, attempt);
                 if (!fetch(url, out, 1048576, null, attempt)) return null;
                 return new JSONObject(out.toString("UTF-8"));
             } catch (IOException e) {
@@ -143,11 +166,14 @@ public class AppUpdates extends Plugin {
     }
     private void download(String url, File file, long bytes, String digest) throws Exception {
         for (int attempt = 1; ; attempt++) {
-            progress("downloading", 0, attempt);
+            ensureActive();
+            progress("downloading", 0, bytes, attempt);
             try (FileOutputStream out = new FileOutputStream(file)) {
                 fetch(url, out, bytes, digest, attempt);
                 return;
             } catch (IOException e) {
+                ensureActive();
+                if (e instanceof FileNotFoundException) throw new UpdateFailure("storage", false);
                 if (attempt >= 3 || !retryable(e)) throw e;
                 Thread.sleep(1000L * attempt);
             }
@@ -205,11 +231,14 @@ public class AppUpdates extends Plugin {
                 throw new UpdateFailure("invalidResponse", false);
             File temp = new File(c.getCacheDir(), "interleaf-update-part.apk");
             try {
+                cancelled = false;
                 download("https://github.com/" + REPO + "/releases/download/" + tag + "/" + name,
                     temp, bytes, digest);
-                progress("verifying", 100, 1);
+                ensureActive();
+                progress("verifying", bytes, bytes, 1);
                 try { verify(c, temp, version, current); }
                 catch (IOException e) { throw new UpdateFailure("signature", false); }
+                ensureActive();
                 if (!temp.renameTo(apk(c))) throw new UpdateFailure("storage", false);
                 p.edit().putString("version", version).putLong("checked", System.currentTimeMillis()).apply();
                 return "ready";

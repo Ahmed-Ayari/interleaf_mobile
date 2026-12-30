@@ -37,7 +37,7 @@ try {
       assert.ok(overflow <= 1, screen + ' overflow ' + overflow + ' at ' + width + ' ' + lang)
     }
     await page.locator('.preferences-trigger').tap()
-    await page.locator('select').selectOption(lang)
+    await page.locator('select').first().selectOption(lang)
     await check('settings')
     await page.locator('header button').first().tap()
     for (const i of [1, 2, 3, 0]) {

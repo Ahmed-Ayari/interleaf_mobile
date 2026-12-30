@@ -1,3 +1,4 @@
+import { ShelfPicker } from './shelves'
 import { searchCatalog, isbnKey, metadata, type Result } from './catalog'
 import { t, prefs } from './preferences'
 import { IsbnScanner } from './IsbnScanner'
@@ -13,13 +14,16 @@ export function stateOf(b: Book) {
   return b.status || (b.cfi ? 'Reading' : statuses[0])
 }
 export function bookProgress(b: Book) {
+  if (stateOf(b) === 'Want to read') return 0
   return stateOf(b) === 'Finished' ? 1 : Math.min(1, Math.max(0, b.fraction || 0))
 }
 export function Sheet({
   title,
   close,
-  children
+  children,
+  dirty = false
 }: {
+  dirty?: boolean
   title: string
   close: () => void
   children: ReactNode
@@ -29,12 +33,26 @@ export function Sheet({
     ref.current?.showModal()
   }, [])
   return (
-    <dialog ref={ref} className="sheet tools" aria-label={t(title)} onClose={close}>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.stopPropagation()
+        if (dirty && !confirm(t('Discard changes?'))) e.preventDefault()
+      }}
+      className="sheet tools"
+      aria-label={t(title)}
+      onClose={(event) => {
+        event.stopPropagation()
+        close()
+      }}
+    >
       <button
         type="button"
         aria-label={t('Close')}
         className="close"
-        onClick={() => ref.current?.close()}
+        onClick={() => {
+          if (!dirty || confirm(t('Discard changes?'))) ref.current?.close()
+        }}
       >
         <X />
       </button>
@@ -84,7 +102,12 @@ function Editor({ value, change }: { value: string; change: (s: string) => void 
           ['Strike', '~~']
         ].map(([label, token]) => (
           <button type="button" key={t(label)} onClick={() => wrap(token)}>
-            {label}
+            {t(
+              label,
+              ({ Bold: 'عريض', Italic: 'مائل', Strike: 'يتوسطه خط' } as Record<string, string>)[
+                label
+              ]
+            )}
           </button>
         ))}
       </div>
@@ -95,7 +118,12 @@ function Editor({ value, change }: { value: string; change: (s: string) => void 
         value={value}
         onChange={(e) => change(e.target.value)}
       />
-      {value && <Format text={value} />}
+      {value && (
+        <details>
+          <summary>{t('Preview', 'معاينة')}</summary>
+          <Format text={value} />
+        </details>
+      )}
     </>
   )
 }
@@ -105,14 +133,16 @@ export function BookEditor({
   close,
   shelves,
   initialShelf,
-  remove
+  startScanner = false,
+  preview
 }: {
   book?: Book
   save: (b: Book) => void
   close: () => void
   shelves: string[]
   initialShelf?: string
-  remove?: (b: Book) => void
+  startScanner?: boolean
+  preview?: ReactNode
 }) {
   const [b, edit] = useState<Book>(
     () =>
@@ -125,9 +155,11 @@ export function BookEditor({
         time: Date.now()
       }
   )
+  const original = useRef(b)
+  const [picking, pick] = useState(false)
   const [busy, wait] = useState(false),
     [error, warn] = useState('')
-  const [scanning, scan] = useState(false)
+  const [scanning, scan] = useState(startScanner)
   const [extraOpen, setExtraOpen] = useState(!book)
   const coverPicker = useRef<HTMLInputElement>(null)
   const [found, detected] = useState(false)
@@ -186,7 +218,24 @@ export function BookEditor({
       />
     )
   return (
-    <Sheet title={book ? 'Edit book' : 'Add book'} close={close}>
+    <Sheet
+      title={book ? 'Edit book' : 'Add book'}
+      close={close}
+      dirty={Object.keys(b).some(
+        (key) => b[key as keyof Book] !== original.current[key as keyof Book]
+      )}
+    >
+      {picking && (
+        <ShelfPicker
+          names={shelves}
+          value={b.shelf || ''}
+          close={() => pick(false)}
+          choose={(name) => {
+            edit({ ...b, shelf: name })
+            pick(false)
+          }}
+        />
+      )}
       <form
         className="fields book-editor"
         onSubmit={(e) => {
@@ -195,6 +244,16 @@ export function BookEditor({
             save({ ...b, title: b.title.trim(), author: b.author.trim() || 'Unknown author' })
         }}
       >
+        {(preview || b.cover) && (
+          <button
+            className="cover-preview"
+            type="button"
+            aria-label={t('Change cover')}
+            onClick={() => coverPicker.current?.click()}
+          >
+            {b.cover ? <img src={b.cover} alt="" /> : preview}
+          </button>
+        )}
         <div className="editor-section">
           <label>
             {t('Title')}
@@ -220,20 +279,17 @@ export function BookEditor({
               ))}
             </select>
           </label>
-          <label>
-            {t('Shelf')}
-            <input
-              list="shelf-options"
-              placeholder={t('Choose or create')}
-              value={b.shelf || ''}
-              onChange={(e) => edit({ ...b, shelf: e.target.value })}
-            />
-          </label>
-          <datalist id="shelf-options">
-            {shelves.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </datalist>
+          <div className="shelf-field">
+            <span>{t('Shelf')}</span>
+            <button
+              aria-label={t('Shelf') + ' · ' + (b.shelf || t('No shelf'))}
+              type="button"
+              onClick={() => pick(true)}
+            >
+              <bdi>{b.shelf || t('No shelf')}</bdi>
+              <ChevronRight size={18} />
+            </button>
+          </div>
         </div>
         <details
           className="editor-extra"
@@ -320,11 +376,6 @@ export function BookEditor({
           {error && <p role="alert">{t(error)}</p>}
         </details>
         <div className="actions editor-footer">
-          {book && remove && (
-            <button type="button" className="danger" onClick={() => remove(book)}>
-              {t('Delete book')}
-            </button>
-          )}
           <button className="add" disabled={busy || !b.title.trim()}>
             {t('Save book')}
           </button>
@@ -352,7 +403,14 @@ export function Notes({
     [tags, tag] = useState(''),
     [color, paint] = useState(''),
     [error, warn] = useState('')
+  const [choosing, choose] = useState(false)
+  const [bookQuery, findBook] = useState('')
   const first = books[0]
+  function newNote(b: Book) {
+    choose(false)
+    findBook('')
+    show({ b, place: { text: '', date: Date.now(), cfi: '', fraction: 0 } })
+  }
   const matches = (b: Book, t: string) =>
     [b.title, b.author, t].join(' ').toLowerCase().includes(q.trim().toLowerCase())
   const entries = books
@@ -370,10 +428,24 @@ export function Notes({
     if (!target) return
     const { b, place } = target
     const records = (b.places || []).filter((p) => p.date !== place.date)
-    if (!remove) records.unshift({ ...place, text: draft, tags, color: color || undefined })
+    if (!remove)
+      records.unshift({
+        ...place,
+        text: draft,
+        tags: tagList.join(', '),
+        color: color || undefined
+      })
     save({ ...b, places: records })
     edit(undefined)
   }
+  const tagList = [
+    ...new Set(
+      tags
+        .split(/[,،]/)
+        .map((name) => name.trim())
+        .filter(Boolean)
+    )
+  ]
   const reviews = books.filter((b) => b.review && matches(b, b.review))
   function exportText() {
     void deliver('Interleaf.md', new Blob([markdown(books)], { type: 'text/markdown' })).catch(() =>
@@ -394,14 +466,7 @@ export function Notes({
               <PenLine size={18} />
               {t(first.review ? 'Edit review' : 'Write review')}
             </button>
-            <button
-              onClick={() =>
-                show({
-                  b: first,
-                  place: { text: '', date: Date.now(), cfi: '', fraction: first.fraction || 0 }
-                })
-              }
-            >
+            <button onClick={() => newNote(first)}>
               <NotebookPen size={18} />
               {t('New note')}
             </button>
@@ -414,6 +479,33 @@ export function Notes({
             <h2>{t('Reading journal')}</h2>
             <button onClick={exportText}>{t('Export .md')}</button>
           </div>
+          {!!books.length && (
+            <button className="shelf-link" onClick={() => choose(true)}>
+              <NotebookPen size={18} />
+              {t('New note')}
+            </button>
+          )}
+          {choosing && (
+            <Sheet title="Choose book" close={() => choose(false)}>
+              <label className="note-field">
+                {t('Search library')}
+                <input type="search" value={bookQuery} onChange={(e) => findBook(e.target.value)} />
+              </label>
+              <div className="menu-list">
+                {books
+                  .filter((b) =>
+                    (b.title + ' ' + b.author)
+                      .toLowerCase()
+                      .includes(bookQuery.trim().toLowerCase())
+                  )
+                  .map((b) => (
+                    <button key={b.id} onClick={() => newNote(b)}>
+                      {b.title} · {b.author}
+                    </button>
+                  ))}
+              </div>
+            </Sheet>
+          )}
           <SearchField
             label="Search journal"
             placeholder={t('Search notes, reviews or tags')}
@@ -458,7 +550,8 @@ export function Notes({
             <BookOpen color={place.color} />
             <div>
               <strong>
-                {b.title} · {Math.round(place.fraction * 100)}%
+                {b.title}
+                {place.cfi && ' · ' + Math.round(place.fraction * 100) + '%'}
               </strong>
               {place.color ? (
                 <div>{place.text}</div>
@@ -477,7 +570,11 @@ export function Notes({
         </div>
       ))}
       {review && (
-        <Sheet title="My review" close={() => reviewing(false)}>
+        <Sheet
+          dirty={draft !== (first.review || '')}
+          title="My review"
+          close={() => reviewing(false)}
+        >
           <Editor value={draft} change={write} />
           <button
             className="add"
@@ -491,7 +588,15 @@ export function Notes({
         </Sheet>
       )}
       {target && (
-        <Sheet title={target.place.color ? 'Edit highlight' : 'Note'} close={() => edit(undefined)}>
+        <Sheet
+          dirty={
+            draft !== target.place.text ||
+            tags !== (target.place.tags || '') ||
+            color !== (target.place.color || '')
+          }
+          title={target.place.color ? 'Edit highlight' : 'Note'}
+          close={() => edit(undefined)}
+        >
           <Editor value={draft} change={write} />
           <label className="note-field">
             {t('Tags')}
@@ -501,6 +606,21 @@ export function Notes({
               onChange={(e) => tag(e.target.value)}
             />
           </label>
+          {tagList.length > 0 && (
+            <div className="tag-list">
+              {tagList.map((name) => (
+                <button
+                  type="button"
+                  key={name}
+                  aria-label={t('Remove tag ', 'إزالة الوسم ') + name}
+                  onClick={() => tag(tagList.filter((item) => item !== name).join(', '))}
+                >
+                  <bdi>{name}</bdi>
+                  <X size={16} />
+                </button>
+              ))}
+            </div>
+          )}
           {color && (
             <label className="note-field">
               {t('Highlight')}
@@ -511,7 +631,7 @@ export function Notes({
               </select>
             </label>
           )}
-          <div className="actions">
+          <div className="actions note-actions">
             <button
               disabled={!draft.trim()}
               onClick={() =>
@@ -532,7 +652,11 @@ export function Notes({
                 {t('Delete')}
               </button>
             )}
-            <button className="add" onClick={() => update()}>
+            <button
+              className="add"
+              disabled={!target.place.cfi && !draft.trim()}
+              onClick={() => update()}
+            >
               {t('Save entry')}
             </button>
           </div>

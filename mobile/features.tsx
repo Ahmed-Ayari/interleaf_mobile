@@ -507,28 +507,27 @@ export function Discover({
       addingNow(false)
     }
   }
+  const localPicks = !seed && unread.length > 0 && (
+    <>
+      <h3>{unread[0].score ? t('Picked for you', 'مختارات لك') : t('Unread on your shelf')}</h3>
+      {unread.slice(0, 4).map(({ b, reason }) => (
+        <button key={b.id} className="entry" onClick={() => show(b.id)}>
+          <Compass />
+          <div>
+            <strong>{b.title}</strong>
+            <span>
+              {b.author === 'Unknown author' ? t(b.author) : b.author}
+              {reason ? ' · ' + reason : ''}
+            </span>
+          </div>
+          <ChevronRight />
+        </button>
+      ))}
+    </>
+  )
   return (
     <>
       {!seed && <h2>{t('Discover')}</h2>}
-      {children}
-      {!seed && unread.length > 0 && (
-        <>
-          <h3>{unread[0].score ? t('Picked for you', 'مختارات لك') : t('Unread on your shelf')}</h3>
-          {unread.slice(0, 4).map(({ b, reason }) => (
-            <button key={b.id} className="entry" onClick={() => show(b.id)}>
-              <Compass />
-              <div>
-                <strong>{b.title}</strong>
-                <span>
-                  {b.author === 'Unknown author' ? t(b.author) : b.author}
-                  {reason ? ' · ' + reason : ''}
-                </span>
-              </div>
-              <ChevronRight />
-            </button>
-          ))}
-        </>
-      )}
       {prefs().online ? (
         <>
           {!seed && (
@@ -579,7 +578,7 @@ export function Discover({
                   )}
                 </span>
               )}
-              {google && <h3>Google Books search results</h3>}
+              {google && <h3>{t('Google Books search results', 'نتائج بحث كتب Google')}</h3>}
             </>
           )}
           {(seed || !query) && (
@@ -621,6 +620,12 @@ export function Discover({
                 </button>
               )}
             </div>
+          )}
+          {!query && !topic && (
+            <>
+              {children}
+              {localPicks}
+            </>
           )}
           <p role="status">
             {topic && hits.length > 0 && !recommended.length
@@ -682,7 +687,10 @@ export function Discover({
           )}
         </>
       ) : (
-        <p>{t('Online lookups are off in Settings.', 'البحث عبر الإنترنت معطّل في الإعدادات.')}</p>
+        <>
+          {localPicks}
+          <p>{t('Online lookups are off in Settings.', 'البحث عبر الإنترنت معطّل في الإعدادات.')}</p>
+        </>
       )}
     </>
   )

@@ -74,6 +74,20 @@ try {
   await tile.click({ button: 'right' })
   await click('Mark as read')
   await page.getByText('100% · Finished', { exact: true }).waitFor()
+  const hideCompleted = page.getByRole('switch', { name: 'Hide completed books' })
+  await click('Filters')
+  await hideCompleted.check()
+  await click('Done')
+  assert.equal(await page.getByText('100% · Finished', { exact: true }).count(), 0)
+  await click('Reset filters')
+  await page.getByText('100% · Finished', { exact: true }).waitFor()
+  await click('Filters')
+  await hideCompleted.check()
+  await click('Finished')
+  await page.getByText('100% · Finished', { exact: true }).waitFor()
+  await click('Filters')
+  assert.equal(await hideCompleted.isChecked(), false)
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset filters' }).click()
   await tile.click()
   await page.locator('.book-stats summary').click()
   await page
@@ -167,6 +181,14 @@ try {
   assert(await move.isDisabled())
   await click('Select all')
   await page.getByText('2 selected').waitFor()
+  assert.equal(
+    await page
+      .locator('.item [aria-pressed=true] .cover')
+      .first()
+      .evaluate((el) => getComputedStyle(el).outlineStyle),
+    'none'
+  )
+  assert.equal(await page.locator('.selection-check svg').count(), 2)
   await move.click()
   await click('Shelves')
   await click('Manage shelf · Travel')

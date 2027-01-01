@@ -29,7 +29,7 @@ import {
   MoreHorizontal
 } from 'lucide-react'
 import { Directory, Filesystem } from '@capacitor/filesystem'
-import { Settings, Guide } from './Settings'
+import { Settings, Guide, Toggle } from './Settings'
 import { loadPreferences, prefs, usePreferences, getFont, change, t } from './preferences'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import { SearchField } from './SearchField'
@@ -1092,6 +1092,7 @@ function App() {
     [active, open] = useState<Book>(),
     [query, search] = useState(''),
     [filter, choose] = useState('All'),
+    [hideFinished, setHideFinished] = useState(false),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
   const [replayGuide, replay] = useState(false)
@@ -1136,11 +1137,13 @@ function App() {
   const shelves = shelfNames([...createdShelves, ...books.flatMap(memberships)])
   const homeShelf = p.homeCollection.startsWith('shelf:') ? p.homeCollection.slice(6) : ''
   const homeFilter = homeShelf ? 'All' : p.homeCollection
+  const hideLabel = t('Hide completed books', 'إخفاء الكتب المكتملة')
   function openCollection(name = '', status = 'All') {
     go('Library')
     showShelves(false)
     selectShelf(name)
     choose(status)
+    setHideFinished(false)
     search('')
     sort('Recent')
     closePanel()
@@ -1182,7 +1185,7 @@ function App() {
       !busy
   )
   const [limit, showMore] = useState(48)
-  useEffect(() => showMore(48), [query, filter, shelf, order])
+  useEffect(() => showMore(48), [query, filter, hideFinished, shelf, order])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
@@ -1203,14 +1206,27 @@ function App() {
       else if (active) open(undefined)
       else if (detail) show(undefined)
       else if (query) search('')
-      else if (tab === 'Library' && (shelfView || shelf || filter !== 'All')) openCollection()
+      else if (tab === 'Library' && (shelfView || shelf || hideFinished || filter !== 'All'))
+        openCollection()
       else if (tab !== 'Home') go('Home')
       else Android.minimizeApp()
     })
     return () => {
       void listener.then((l) => l.remove())
     }
-  }, [preferences, active, tab, query, detail, selection, shelfView, shelf, filter, destination])
+  }, [
+    preferences,
+    active,
+    tab,
+    query,
+    detail,
+    selection,
+    shelfView,
+    shelf,
+    filter,
+    hideFinished,
+    destination
+  ])
   const [syncPending, retrySync] = useState(false)
   const transferring = useRef(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -1722,6 +1738,7 @@ function App() {
       ])
       set((old) => [b, ...old])
       choose('All')
+      setHideFinished(false)
       showShelves(false)
       search('')
       const current = { ...b }
@@ -2061,6 +2078,7 @@ function App() {
           .filter(
             (b) =>
               matchesBook(b, filter, shelf) &&
+              (!hideFinished || stateOf(b) !== 'Finished') &&
               [b.title, b.author, b.isbn, ...memberships(b)]
                 .join(' ')
                 .toLowerCase()
@@ -2478,6 +2496,7 @@ function App() {
                             key={f}
                             aria-pressed={f === filter}
                             onClick={() => {
+                              if (f === 'Finished') setHideFinished(false)
                               choose(f)
                               showShelves(false)
                               closePanel()
@@ -2487,6 +2506,15 @@ function App() {
                           </button>
                         ))}
                       </nav>
+                      <Toggle
+                        label={hideLabel}
+                        value={hideFinished}
+                        update={(checked) => {
+                          if (checked && filter === 'Finished') choose('All')
+                          setHideFinished(checked)
+                          showShelves(false)
+                        }}
+                      />
                       <ChoiceRow
                         label={t('Shelf')}
                         value={shelf}
@@ -2547,25 +2575,27 @@ function App() {
                         </p>
                       )}
 
-                      {!selection && (filter !== 'All' || shelf || order !== 'Recent') && (
-                        <div className="library-selection">
-                          <span>
-                            {[
-                              shelf,
-                              filter === 'All' ? '' : t(filter),
-                              order === 'Recent' ? '' : t(order)
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                          {shelf && books.length > 0 && (
-                            <button onClick={() => startSelecting(undefined, shelf)}>
-                              {t('Add books', 'إضافة كتب')}
-                            </button>
-                          )}
-                          <button onClick={() => openCollection()}>{t('Reset filters')}</button>
-                        </div>
-                      )}
+                      {!selection &&
+                        (hideFinished || filter !== 'All' || shelf || order !== 'Recent') && (
+                          <div className="library-selection">
+                            <span>
+                              {[
+                                shelf,
+                                filter === 'All' ? '' : t(filter),
+                                hideFinished ? hideLabel : '',
+                                order === 'Recent' ? '' : t(order)
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                            {shelf && books.length > 0 && (
+                              <button onClick={() => startSelecting(undefined, shelf)}>
+                                {t('Add books', 'إضافة كتب')}
+                              </button>
+                            )}
+                            <button onClick={() => openCollection()}>{t('Reset filters')}</button>
+                          </div>
+                        )}
                     </>
                   )}
                 </>
@@ -2623,7 +2653,7 @@ function App() {
                                 'No books in this collection yet.',
                                 'لا توجد كتب في هذه المجموعة بعد.'
                               )
-                            : query.trim()
+                            : query.trim() || (tab === 'Library' && hideFinished)
                               ? 'No matching books.'
                               : shelf
                                 ? 'No matching books on this shelf.'
@@ -2697,6 +2727,7 @@ function App() {
                 selectShelf('')
                 search('')
                 choose('All')
+                setHideFinished(false)
                 window.scrollTo(0, 0)
               }}
             >

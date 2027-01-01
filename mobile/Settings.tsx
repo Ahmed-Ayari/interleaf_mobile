@@ -50,7 +50,7 @@ function Group({
     </details>
   )
 }
-function Toggle({
+export function Toggle({
   label,
   value,
   update,

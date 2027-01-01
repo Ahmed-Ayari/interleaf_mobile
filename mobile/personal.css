@@ -151,6 +151,7 @@ main > header {
 .pref-group > summary svg {
   width: 19px;
 }
+main .sheet .pref-line,
 .preferences .pref-line,
 .guide > div {
   display: flex;
@@ -530,12 +531,12 @@ main .dock button:active:not(:disabled) {
 }
 main .fields > label,
 main .activityMore label,
-main .tools label:where(:not(.note-field)):has(> input:not([type='file']), > select) {
+main .tools label:where(:not(.note-field, .pref-line)):has(> input:not([type='file']), > select) {
   background: var(--wash);
   color: var(--ink);
 }
 main .fields input,
-main .tools label > input:not([type='file']) {
+main .tools label > input:not([type='file'], [role='switch']) {
   background: transparent;
   color: var(--ink);
 }
@@ -1543,10 +1544,6 @@ main .sheet h3,
 }
 main .heading button {
   flex: none;
-}
-main .item [aria-pressed='true'] .cover {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
 }
 .selection-check {
   position: absolute;

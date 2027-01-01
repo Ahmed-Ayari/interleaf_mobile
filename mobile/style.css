@@ -1164,7 +1164,7 @@ article.night {
   --field-ink: #ededed;
   --field-bg: #252525;
 }
-:where(button, select, label, input, a, textarea) {
+:where(button, select, label, input, a, textarea, summary) {
   -webkit-tap-highlight-color: transparent;
 }
 button:where(:not(.entry)),

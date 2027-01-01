@@ -37,6 +37,11 @@ try {
   await snap('arabic')
   await page.locator('.choice-row').first().click()
   await page.getByRole('dialog').getByRole('button', { name: 'English' }).click()
+  const heading = page.locator('.pref-group summary').filter({ hasText: 'Home screen' })
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).webkitTapHighlightColor),
+    'rgba(0, 0, 0, 0)'
+  )
   await expand('Home screen')
   await expand('Privacy')
   await expand('Reader font')

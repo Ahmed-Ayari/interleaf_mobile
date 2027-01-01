@@ -201,29 +201,6 @@ export function Report({ close, goal, books }: { close: () => void; goal: number
           {active} {active === 1 ? t('active day', 'يوم قراءة') : t('active days', 'أيام قراءة')}
         </span>
       </div>
-      <p>
-        {t('Daily average', 'المتوسط اليومي')} · {duration(total / values.length)} ·{' '}
-        {t('Books finished', 'كتب مكتملة')} {finished(start, end)}
-      </p>
-      <p>
-        {previousLabel} · {duration(prior)} {end > today ? t('(same period)', '(نفس المدة)') : ''}
-      </p>
-      {weekly && (
-        <p>
-          {t('Consistency', 'الانتظام')} · {Math.round((100 * active) / values.length)}%
-        </p>
-      )}
-      {yearly && peak > 0 && (
-        <p>
-          {t('Top month', 'أفضل شهر')} · {barLabel(chart.indexOf(peak))}
-        </p>
-      )}
-      <p>
-        {t('Longest streak in period', 'أطول سلسلة في الفترة')} · {daysText(best)}
-      </p>
-      <p>
-        {t('Current streak', 'السلسلة الحالية')} · {daysText(streak)}
-      </p>
       {weekly || yearly ? (
         <div className="reading-bars">
           {chart.map((value, i) => (
@@ -268,6 +245,29 @@ export function Report({ close, goal, books }: { close: () => void; goal: number
           </p>
         </>
       )}
+      <p>
+        {t('Daily average', 'المتوسط اليومي')} · {duration(total / values.length)} ·{' '}
+        {t('Books finished', 'كتب مكتملة')} {finished(start, end)}
+      </p>
+      <p>
+        {previousLabel} · {duration(prior)} {end > today ? t('(same period)', '(نفس المدة)') : ''}
+      </p>
+      {weekly && (
+        <p>
+          {t('Consistency', 'الانتظام')} · {Math.round((100 * active) / values.length)}%
+        </p>
+      )}
+      {yearly && peak > 0 && (
+        <p>
+          {t('Top month', 'أفضل شهر')} · {barLabel(chart.indexOf(peak))}
+        </p>
+      )}
+      <p>
+        {t('Longest streak in period', 'أطول سلسلة في الفترة')} · {daysText(best)}
+      </p>
+      <p>
+        {t('Current streak', 'السلسلة الحالية')} · {daysText(streak)}
+      </p>
       {yearly && (
         <>
           <label className="annual">

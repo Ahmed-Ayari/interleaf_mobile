@@ -26,17 +26,28 @@ import { change, prefs, setFont, t, type Preferences } from './preferences'
 
 const id = 9051
 const native = Capacitor.isNativePlatform()
-function Group({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function Group({
+  icon,
+  title,
+  children,
+  expanded = false
+}: {
+  icon: ReactNode
+  title: string
+  children: ReactNode
+  expanded?: boolean
+}) {
   return (
-    <section className="pref-group">
-      <h2>
+    <details className="pref-group" open={expanded}>
+      <summary>
         <span aria-hidden="true" style={{ display: 'contents' }}>
           {icon}
         </span>
         {title}
-      </h2>
+        <ChevronRight className="group-arrow" aria-hidden="true" />
+      </summary>
       {children}
-    </section>
+    </details>
   )
 }
 function Toggle({
@@ -197,7 +208,7 @@ function Reminders({ p }: { p: Preferences }) {
     </Group>
   )
 }
-export function Guide({ close, importBook }: { close: () => void; importBook: () => void }) {
+export function Guide({ close }: { close: () => void }) {
   const [step, next] = useState(0)
   const tips = [
     [
@@ -234,9 +245,7 @@ export function Guide({ close, importBook }: { close: () => void; importBook: ()
       <h2>{tips[step][0]}</h2>
       <p>{tips[step][1]}</p>
       <div>
-        <button onClick={() => (step ? next(step - 1) : importBook())}>
-          {step ? t('Back') : t('Import EPUB', 'استيراد EPUB')}
-        </button>
+        {step > 0 && <button onClick={() => next(step - 1)}>{t('Back')}</button>}
         <button onClick={() => (step === 2 ? close() : next(step + 1))}>
           {step === 2 ? t('Done') : t('Next', 'التالي')}
           <ChevronRight size={16} />
@@ -269,7 +278,7 @@ export function Settings({
   const [fontError, fail] = useState('')
   const [licenses, showLicenses] = useState('')
   useEffect(() => {
-    if (focusUpdates) document.getElementById('app-version')?.closest('section')?.scrollIntoView()
+    if (focusUpdates) document.getElementById('app-version')?.closest('details')?.scrollIntoView()
     else window.scrollTo(0, 0)
     void inspect()
       .then(setUsage)
@@ -292,7 +301,7 @@ export function Settings({
         </button>
         <h1>{t('Settings')}</h1>
       </header>
-      <Group icon={<Palette />} title={t('Appearance', 'المظهر')}>
+      <Group expanded icon={<Palette />} title={t('Appearance', 'المظهر')}>
         <div className="mode-picker">
           {(
             [
@@ -472,7 +481,11 @@ export function Settings({
         </p>
       </Group>
       {native && (
-        <Group icon={<HardDrive />} title={t('App updates', 'تحديثات التطبيق')}>
+        <Group
+          expanded={focusUpdates}
+          icon={<HardDrive />}
+          title={t('App updates', 'تحديثات التطبيق')}
+        >
           <UpdateControls updates={updates} auto={p.updates} />
         </Group>
       )}

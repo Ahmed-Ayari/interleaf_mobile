@@ -66,6 +66,7 @@ try {
   }
   await tap('Dark theme')
   await check('dark')
+  await page.locator('summary').filter({hasText:'Home screen'}).click()
   await page.locator('.choice-row').last().click()
   await check('Home collection')
   await page.touchscreen.tap(8, 8)

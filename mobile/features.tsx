@@ -15,7 +15,7 @@ import { t, prefs } from './preferences'
 import { SearchField } from './SearchField'
 import { useRef, useMemo, useEffect } from 'react'
 import { useState } from 'react'
-import { BookOpen, Compass, ChevronRight, Clock3 } from 'lucide-react'
+import { BookOpen, Compass, ChevronDown, ChevronRight, Clock3 } from 'lucide-react'
 import type { Book } from './main'
 
 import { day, seconds } from './readingTime'
@@ -41,15 +41,17 @@ export function Activity({ books }: { books: Book[] }) {
               {goal} {t('min goal', 'د هدف اليوم')}
             </span>
           </div>
-          <div className="week">
-            {week.map((d) => (
-              <i
-                key={day(d)}
-                style={{ height: Math.min(34, 4 + (30 * seconds(d)) / (goal * 60)) }}
-              />
-            ))}
-          </div>
-          <ChevronRight size={18} />
+          {!more && (
+            <div className="week" aria-hidden="true">
+              {week.map((d) => (
+                <i
+                  key={day(d)}
+                  style={{ height: Math.min(34, 4 + (30 * seconds(d)) / (goal * 60)) }}
+                />
+              ))}
+            </div>
+          )}
+          {more ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
         </button>
         {more && (
           <div className="activityMore">
@@ -541,12 +543,12 @@ export function Discover({
   )
   return (
     <>
-      {!seed && <h2>{t('Discover')}</h2>}
+      {!seed && !prefs().online && <h2>{t('Discover')}</h2>}
       {prefs().online ? (
         <>
           {!seed && (
             <>
-              <h3>{t('Explore Open Library')}</h3>
+              <h2>{t('Explore Open Library')}</h2>
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -596,14 +598,11 @@ export function Discover({
             </>
           )}
           {(seed || !query) && (
-            <div className="suggest-topics">
-              {!seed && <h3>{t('Explore by interest', 'استكشف حسب الاهتمام')}</h3>}
-              <p>
-                {t(
-                  'Choose an author or topic to search Open Library.',
-                  'اختر مؤلفًا أو موضوعًا للبحث في المكتبة المفتوحة.'
-                )}
-              </p>
+            <details className="suggest-topics" open={!!seed}>
+              <summary>
+                {t('Explore by interest', 'استكشف حسب الاهتمام')}
+                <ChevronRight aria-hidden="true" size={19} className="group-arrow" />
+              </summary>
               <div>
                 {choices.map((choice) => (
                   <button
@@ -629,7 +628,7 @@ export function Discover({
                   {t('Show hidden suggestions', 'إظهار الاقتراحات المخفية')}
                 </button>
               )}
-            </div>
+            </details>
           )}
           {!query && !topic && (
             <>

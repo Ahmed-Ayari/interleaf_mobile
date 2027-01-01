@@ -469,6 +469,7 @@ export function Notes({
   }
   const matches = (b: Book, t: string) =>
     [b.title, b.author, t].join(' ').toLowerCase().includes(q.trim().toLowerCase())
+  const hasEntries = books.some((b) => b.review?.trim() || b.places?.length)
   const entries = books
     .flatMap((b) => (b.places || []).map((place) => ({ b, place })))
     .filter(({ b, place }) => matches(b, place.text + ' ' + (place.tags || '')))
@@ -534,7 +535,7 @@ export function Notes({
         <>
           <div className="heading">
             <h2>{t('Reading journal')}</h2>
-            <button onClick={exportText}>{t('Export .md')}</button>
+            {hasEntries && <button onClick={exportText}>{t('Export .md')}</button>}
           </div>
           {!!books.length && (
             <button className="shelf-link" onClick={() => choose(true)}>
@@ -563,12 +564,14 @@ export function Notes({
               </div>
             </Sheet>
           )}
-          <SearchField
-            label="Search journal"
-            placeholder={t('Search notes, reviews or tags')}
-            value={q}
-            onChange={search}
-          />
+          {(hasEntries || q) && (
+            <SearchField
+              label="Search journal"
+              placeholder={t('Search notes, reviews or tags')}
+              value={q}
+              onChange={search}
+            />
+          )}
           {reviews.map((b) => (
             <div className="review" key={b.id}>
               <strong>
@@ -590,7 +593,7 @@ export function Notes({
             : t(
                 q
                   ? 'No matching journal entries.'
-                  : 'Save passages in the reader or add a note from book details.'
+                  : 'Notes, highlights and reviews will appear here.'
               )}
         </p>
       )}

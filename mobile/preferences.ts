@@ -192,8 +192,7 @@ const arabic: Record<string, string> = {
   'e.g. nature, ideas': 'مثال: الطبيعة، أفكار',
   'Bookmarked page': 'صفحة محفوظة',
   'No matching journal entries.': 'لا توجد نتائج مطابقة.',
-  'Save passages in the reader or add a note from book details.':
-    'احفظ مقاطع أثناء القراءة أو أضف ملاحظة من تفاصيل الكتاب.',
+  'Notes, highlights and reviews will appear here.': 'ستظهر ملاحظاتك واقتباساتك ومراجعاتك هنا.',
   'Unread on your shelf': 'كتب لم تقرأها',
   'Explore Open Library': 'استكشف المكتبة المفتوحة',
   'Title or author': 'العنوان أو المؤلف',

@@ -37,8 +37,8 @@ p {
 button {
   cursor: pointer;
   justify-content: center;
-  min-height: 42px;
-  min-width: 42px;
+  min-height: 48px;
+  min-width: 48px;
 }
 button:active {
   opacity: 0.72;
@@ -311,7 +311,7 @@ p {
   font-size: 5cqw;
 }
 .item .cover strong {
-  margin-top: 36%;
+  margin-top: max(36%, 44px);
 }
 .item .cover svg {
   bottom: -6%;
@@ -584,6 +584,13 @@ h3 {
 .item .cover strong {
   font-size: 13cqw;
 }
+.item .cover.tone1 svg {
+  top: calc(max(36cqw, 44px) + 34cqw);
+  bottom: auto;
+}
+.item .cover.tone1 strong {
+  -webkit-line-clamp: 2;
+}
 .tone1 small {
   color: #fff;
   background: #732f28;
@@ -658,7 +665,7 @@ article header button,
 article footer button,
 .type button {
   min-height: 46px;
-  min-width: 44px;
+  min-width: 48px;
 }
 article header button:last-child {
   font:
@@ -1025,7 +1032,7 @@ dialog.tools::backdrop {
   padding: 0 14px;
   border-radius: 24px;
   font-weight: 600;
-  min-height: 44px;
+  min-height: 48px;
   margin: 0;
   cursor: pointer;
 }
@@ -1202,7 +1209,7 @@ nav:not(.dock) {
 .search-field input {
   appearance: none;
   flex: 1;
-  min-height: 44px;
+  min-height: 48px;
   width: 0;
   margin: 0;
 }
@@ -1215,8 +1222,8 @@ nav:not(.dock) {
   opacity: 0.72;
 }
 .search-field button {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   flex: none;
   border-radius: 13px;
 }
@@ -1257,7 +1264,7 @@ label:has(> select:focus) {
 }
 label > input:not([type='file'], [type='checkbox'], [type='range']),
 label > select {
-  min-height: 44px;
+  min-height: 48px;
   color: var(--field-ink);
 }
 .fields > label,
@@ -1377,7 +1384,7 @@ dialog :is(button, input, select, textarea) {
   user-select: none;
 }
 nav.book-filters button {
-  min-height: 44px;
+  min-height: 48px;
 }
 nav.book-filters button[aria-pressed='true'] {
   border-color: #000000;
@@ -1399,7 +1406,7 @@ button.entry:focus-visible {
   }
   .dock button {
     flex-direction: row;
-    min-height: 44px;
+    min-height: 48px;
   }
   .dock svg {
     padding: 5px;

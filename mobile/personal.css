@@ -99,6 +99,13 @@ main .catalogue-result {
 main .activity button {
   text-align: start;
 }
+main .activityMore {
+  padding-block-end: 16px;
+}
+main .activityMore .report-link {
+  min-height: 48px;
+  margin-block-start: 16px;
+}
 main .week i {
   background: color-mix(in srgb, var(--accent) 50%, var(--panel));
 }
@@ -126,7 +133,7 @@ main > header {
   padding: 16px;
   margin: 16px 0;
 }
-.pref-group > h2,
+.pref-group > summary,
 .guide small,
 .prefs-end {
   display: flex;
@@ -136,12 +143,12 @@ main > header {
   margin: 0 0 10px;
   font-weight: 600;
 }
-.pref-group > h2 {
+.pref-group > summary {
   font-size: 17px;
   letter-spacing: 0;
   text-transform: none;
 }
-.pref-group > h2 svg {
+.pref-group > summary svg {
   width: 19px;
 }
 .preferences .pref-line,
@@ -1037,7 +1044,7 @@ main dialog.sheet .synopsis .formatted {
   line-height: 1.5;
 }
 main .suggest-topics button {
-  min-height: 46px;
+  min-height: 48px;
   border-radius: 24px;
   border: 1px solid var(--line);
   padding: 8px 15px;
@@ -1052,7 +1059,7 @@ main .suggest-topics button[aria-pressed='true'] {
 }
 main .catalog-grid .hide-suggestion,
 main .suggest-topics .reset-suggestions {
-  min-height: 44px;
+  min-height: 48px;
   font-size: 0.86rem;
   color: var(--sub);
   background: transparent;
@@ -1151,7 +1158,7 @@ main .books-fallback button,
 .books-link {
   color: var(--accent);
   text-decoration: underline;
-  min-height: 44px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   font-size: 0.9rem;
@@ -1250,7 +1257,7 @@ main .editor-extra {
 }
 main .editor-extra summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: 48px;
   padding-block: 12px;
 }
 main .sheet .editor-footer {
@@ -1288,7 +1295,7 @@ main .library-selection span {
   overflow-wrap: anywhere;
 }
 main .library-selection button {
-  min-height: 44px;
+  min-height: 48px;
   flex: none;
 }
 main .update-progress {
@@ -1302,8 +1309,8 @@ main .update-progress progress {
 
 main .library-toolbar {
   display: grid;
-  grid-template-columns: 1fr 1fr 48px;
-  margin: 0 0 12px;
+  grid-template-columns: auto auto 1fr;
+  margin: 0 0 8px;
 }
 main .library-toolbar button {
   padding: 0 6px;
@@ -1413,7 +1420,7 @@ article header button {
   min-height: 48px;
 }
 main .swatches button {
-  min-width: 44px;
+  min-width: 48px;
 }
 main .pref-line:has(.swatches) {
   flex-wrap: wrap;
@@ -1526,7 +1533,7 @@ main .cover-preview img {
   margin: 0;
 }
 main .sheet summary {
-  min-height: 44px;
+  min-height: 48px;
   padding-block: 12px;
   cursor: pointer;
 }
@@ -1628,7 +1635,7 @@ article .type h3 {
 .sheet .tag-list button {
   max-width: 100%;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
 }
 .sheet .tag-list bdi {
   overflow-wrap: anywhere;
@@ -1658,7 +1665,7 @@ main .sheet .period-tabs {
 }
 .period-tabs button {
   flex: 1;
-  min-height: 44px;
+  min-height: 48px;
 }
 main .period-tabs button[aria-pressed='true'] {
   background: var(--ink);
@@ -1682,4 +1689,61 @@ main .sheet .reading-bars > div {
   min-width: 0;
   height: 10px;
   accent-color: var(--accent);
+}
+
+main .pref-group {
+  padding-block: 6px;
+  margin-block: 10px;
+}
+main .pref-group > summary,
+.suggest-topics > summary,
+article .type summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  list-style: none;
+}
+:is(.pref-group, .suggest-topics, .type details) > summary::-webkit-details-marker {
+  display: none;
+}
+summary .group-arrow {
+  margin-inline-start: auto;
+}
+[dir='rtl'] article .type details:not([open]) summary .group-arrow {
+  transform: scaleX(-1);
+}
+:is(main, article) details[open] > summary .group-arrow {
+  transform: rotate(90deg);
+}
+main .pref-group[open] {
+  padding-bottom: 16px;
+}
+.pref-group > summary,
+.suggest-topics > summary,
+article .type summary {
+  cursor: pointer;
+  min-height: 48px;
+  line-height: 1.5;
+  padding-block: 12px;
+  font-weight: 600;
+}
+article .type summary {
+  border-top: 1px solid var(--line);
+}
+main .suggest-topics > summary {
+  color: var(--accent);
+}
+main .library-toolbar button:not([aria-pressed='true']) {
+  background: transparent;
+}
+main .library-toolbar button:last-child {
+  justify-self: end;
+  min-width: 48px;
+}
+main[data-tab='Library'] > .search-field {
+  margin-bottom: 4px;
+}
+article .type :is(select, input[type='range']) {
+  min-height: 48px;
 }

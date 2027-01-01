@@ -89,6 +89,7 @@ try {
   const saved = await history()
   assert(saved.length >= 2 && saved.every((v) => v > 0))
   await tap('Settings')
+  await p.locator('summary').filter({hasText:'Privacy'}).click()
   await p.getByRole('switch', { name: 'Track reading time' }).click()
   await p.locator('header button').first().click()
   await p.locator('.hero').click()

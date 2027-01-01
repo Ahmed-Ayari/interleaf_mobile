@@ -69,6 +69,7 @@ try {
   await tap('الرئيسية')
   await page.locator('.hero').tap()
   await tap('نمط القراءة')
+  await page.locator('.type summary').tap()
   await check('style')
   await page.getByText('تباعد الأسطر', { exact: false }).first().waitFor()
   await page.locator('dialog select').first().selectOption('Sepia')

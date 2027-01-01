@@ -46,6 +46,12 @@ try {
       .getByRole('button', { name: lang === 'ar' ? 'العربية' : 'English' })
       .click()
     await check('settings')
+    for (const summary of await page.locator('.pref-group > summary').all()) {
+      if (await summary.evaluate((el) => el.parentElement.open)) continue
+      await summary.tap()
+      await check('expanded settings')
+      await summary.tap()
+    }
     await page.locator('header button').first().tap()
     for (const i of [1, 2, 3, 0]) {
       await page.locator('.dock button').nth(i).tap()
@@ -57,7 +63,20 @@ try {
         })
       await check('tab ' + i)
     }
-    await page.locator('.activity button').first().tap()
+    const toggle = page.locator('.activity button').first()
+    assert.equal(await toggle.locator('.lucide-chevron-right').count(), 1)
+    await toggle.tap()
+    assert.equal(await toggle.locator('.lucide-chevron-down').count(), 1)
+    assert.ok(
+      await page
+        .locator('.report-link')
+        .evaluate(
+          (link) =>
+            link.closest('.activity').getBoundingClientRect().bottom -
+              link.getBoundingClientRect().bottom >=
+            16
+        )
+    )
     await page.locator('.report-link').tap()
     await page.locator('.calendar').waitFor()
     await check('calendar')

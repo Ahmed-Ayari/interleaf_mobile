@@ -572,6 +572,34 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       else v.remove()
     }
   }, [])
+  function slider(
+    title: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    update: (value: number) => void,
+    key: string
+  ) {
+    return (
+      <label>
+        {t(title)}
+        <input
+          type="range"
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => {
+            update(Number(e.target.value))
+            deviceData.setItem(key, e.target.value)
+          }}
+        />
+        {value}
+      </label>
+    )
+  }
+
   return (
     <article
       data-paper={paper}
@@ -649,6 +677,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
             {t('Done')}
           </button>
           <h2 id="style-heading">{t('Reading style')}</h2>
+          {slider('Text size', size, 14, 32, 1, font, 'size')}
           <h3>{t('Layout', 'التخطيط')}</h3>
           {reflowable && (
             <fieldset>
@@ -771,53 +800,37 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               </label>
             </>
           )}
-          <h3>{t('Typography', 'الخط والنص')}</h3>
-          <label>
-            {t('Typeface')}
-            <select
-              value={family}
-              onChange={(e) => {
-                face(e.target.value)
-                deviceData.setItem('family', e.target.value)
-              }}
-            >
-              {[
-                'serif',
-                'sans-serif',
-                'monospace',
-                'Literata',
-                'Atkinson',
-                ...(prefs().font ? ['UserFont'] : [])
-              ].map((f) => (
-                <option key={f} value={f}>
-                  {f === 'UserFont' ? prefs().font : t(f)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(
-            [
-              ['Text size', size, 14, 32, 1, font, 'size'],
-              ['Line height', spacing, 1.2, 2.1, 0.05, leading, 'leading'],
-              ['Margins', margin, 2, 14, 1, inset, 'margin']
-            ] as const
-          ).map(([title, value, min, max, step, update, key]) => (
-            <label key={title}>
-              {t(title)}
-              <input
-                type="range"
-                value={value}
-                min={min}
-                max={max}
-                step={step}
+          <details>
+            <summary>
+              {t('Typography', 'الخط والنص')}
+              <ChevronRight aria-hidden="true" size={19} className="group-arrow" />
+            </summary>
+            <label>
+              {t('Typeface')}
+              <select
+                value={family}
                 onChange={(e) => {
-                  update(Number(e.target.value))
-                  deviceData.setItem(key, e.target.value)
+                  face(e.target.value)
+                  deviceData.setItem('family', e.target.value)
                 }}
-              />
-              {value}
+              >
+                {[
+                  'serif',
+                  'sans-serif',
+                  'monospace',
+                  'Literata',
+                  'Atkinson',
+                  ...(prefs().font ? ['UserFont'] : [])
+                ].map((f) => (
+                  <option key={f} value={f}>
+                    {f === 'UserFont' ? prefs().font : t(f)}
+                  </option>
+                ))}
+              </select>
             </label>
-          ))}
+            {slider('Line height', spacing, 1.2, 2.1, 0.05, leading, 'leading')}
+            {slider('Margins', margin, 2, 14, 1, inset, 'margin')}{' '}
+          </details>
         </dialog>
       )}
       {editing && (
@@ -1081,6 +1094,8 @@ function App() {
     [filter, choose] = useState('All'),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
+  const [replayGuide, replay] = useState(false)
+  const showGuide = p.guide && (!books.length || replayGuide)
   const [editingBook, editor] = useState<boolean | 'scan'>(false),
     [data, manage] = useState(false),
     [notice, report] = useState('')
@@ -1771,6 +1786,7 @@ function App() {
           manage(true)
         }}
         guide={() => {
+          replay(true)
           change({ guide: true })
           search('')
           go('Home')
@@ -2285,15 +2301,17 @@ function App() {
           >
             <Settings2 size={21} />
           </button>
-          <button
-            className="add"
-            aria-haspopup={tab === 'Library' ? 'dialog' : undefined}
-            disabled={busy}
-            onClick={() => (tab === 'Library' ? setPanel('add') : picker.current?.click())}
-          >
-            <Plus size={18} />
-            {busy ? t('Adding…') : tab === 'Library' ? t('Add', 'إضافة') : t('Import')}
-          </button>
+          {(tab === 'Library' || tab === 'Home') && (
+            <button
+              className="add"
+              aria-haspopup={tab === 'Library' ? 'dialog' : undefined}
+              disabled={busy}
+              onClick={() => (tab === 'Library' ? setPanel('add') : picker.current?.click())}
+            >
+              <Plus size={18} />
+              {busy ? t('Adding…') : tab === 'Library' ? t('Add', 'إضافة') : t('Import')}
+            </button>
+          )}
           <input
             hidden
             type="file"
@@ -2351,20 +2369,22 @@ function App() {
                   </div>
                 </BookButton>
               )}
-              {(p.activity || p.guide) && (
+              {(p.activity || showGuide) && (
                 <div className="home-side">
                   {p.activity && <Activity books={books} />}
-                  {p.guide && (
+                  {showGuide && (
                     <Guide
-                      close={() => change({ guide: false })}
-                      importBook={() => picker.current?.click()}
+                      close={() => {
+                        replay(false)
+                        change({ guide: false })
+                      }}
                     />
                   )}
                 </div>
               )}
             </div>
           )}
-          {tab === 'Home' && !p.guide && !p.featured && !p.activity && !p.shelf && (
+          {tab === 'Home' && !showGuide && !p.featured && !p.activity && !p.shelf && (
             <button onClick={() => configure(true)}>{t('Customize home', 'تخصيص الرئيسية')}</button>
           )}
           {(tab !== 'Home' ||
@@ -2386,6 +2406,14 @@ function App() {
               )}
               {tab === 'Library' && (
                 <>
+                  {!shelfView && (
+                    <SearchField
+                      label="Search library"
+                      placeholder={t('Search by title or author')}
+                      value={query}
+                      onChange={search}
+                    />
+                  )}
                   {!selection && (
                     <div className="library-toolbar">
                       <button
@@ -2518,12 +2546,7 @@ function App() {
                           )}
                         </p>
                       )}
-                      <SearchField
-                        label="Search library"
-                        placeholder={t('Search by title or author')}
-                        value={query}
-                        onChange={search}
-                      />
+
                       {!selection && (filter !== 'All' || shelf || order !== 'Recent') && (
                         <div className="library-selection">
                           <span>

@@ -49,6 +49,7 @@ try {
   await cards.first().getByText('Not interested').click()
   await page.reload()
   await tap('Discover')
+  await page.locator('.suggest-topics summary').click()
   await tap('Space opera')
   await cards.first().waitFor()
   assert.equal(await cards.count(), 1)

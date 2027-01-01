@@ -1,3 +1,4 @@
+import { deviceData } from './deviceData'
 import { homeOptions } from './shelves'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
@@ -453,9 +454,10 @@ export function Settings({
               )
             )
               return
-            Object.keys(localStorage)
-              .filter((key) => key.startsWith('seconds/'))
-              .forEach((key) => localStorage.removeItem(key))
+            deviceData
+              .keys()
+              .filter((key) => key.startsWith('seconds/') || key.startsWith('session/'))
+              .forEach((key) => deviceData.removeItem(key))
             notify(t('Reading history cleared.', 'تم مسح سجل وقت القراءة.'))
           }}
         >

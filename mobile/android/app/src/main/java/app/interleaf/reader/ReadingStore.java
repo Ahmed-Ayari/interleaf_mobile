@@ -84,8 +84,43 @@ public class ReadingStore extends Plugin {
 
     @Override public void load() {
         db = getContext().openOrCreateDatabase("reading.db", 0, null);
+        db.execSQL("CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT NOT NULL)");
         handleOnNewIntent(getActivity().getIntent());
         db.execSQL("CREATE TABLE IF NOT EXISTS reading(id TEXT PRIMARY KEY, record TEXT NOT NULL)");
+    }
+
+    @PluginMethod public void readSettings(PluginCall call) {
+        try (Cursor rows = db.rawQuery("SELECT name,value FROM settings", null)) {
+            JSObject values = new JSObject();
+            while (rows.moveToNext()) values.put(rows.getString(0), rows.getString(1));
+            JSObject result = new JSObject();
+            result.put("values", values);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Cannot read settings", e);
+        }
+    }
+
+    @PluginMethod public void updateSettings(PluginCall call) {
+        try {
+            JSObject changes = call.getObject("changes");
+            db.beginTransaction();
+            try {
+                java.util.Iterator<String> keys = changes.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    if (changes.isNull(key)) db.delete("settings", "name=?", new String[]{key});
+                    else db.execSQL("INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)",
+                            new Object[]{key, changes.getString(key)});
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Cannot save settings", e);
+        }
     }
 
     @PluginMethod public void list(PluginCall call) {

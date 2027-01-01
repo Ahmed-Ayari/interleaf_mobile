@@ -1,6 +1,18 @@
-import { ShelfList, ShelfName, ShelfPicker, matchesBook, shelfNames, shelfKey } from './shelves'
+import { deviceData, type Store } from './deviceData'
+import {
+  memberships,
+  onShelf,
+  withShelves,
+  ShelfList,
+  ShelfName,
+  ShelfPicker,
+  matchesBook,
+  shelfNames,
+  shelfKey
+} from './shelves'
 import { Classics } from './Classics'
 import { googleImage, useCatalogCover } from './catalog'
+import { BookStats } from './Report'
 import { useReadingTime } from './readingTime'
 import { useUpdates } from './updates'
 import {
@@ -18,7 +30,7 @@ import {
 } from 'lucide-react'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Settings, Guide } from './Settings'
-import { prefs, usePreferences, getFont, change, t } from './preferences'
+import { loadPreferences, prefs, usePreferences, getFont, change, t } from './preferences'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import { SearchField } from './SearchField'
 import {
@@ -78,6 +90,7 @@ import './style.css'
 import './personal.css'
 
 export type Place = {
+  id?: string
   color?: string
   cfi: string
   fraction: number
@@ -90,6 +103,8 @@ export type Book = {
   manual?: boolean
   status?: string
   shelf?: string
+  otherShelves?: string[]
+  finishedAt?: number
   isbn?: string
   wikisource?: string
   catalogWork?: string
@@ -173,14 +188,16 @@ const surface = registerPlugin<{
     locked?: boolean
   }): Promise<void>
 }>('ReaderSurface')
-const storage = registerPlugin<{
-  remove(arg: { id: string }): Promise<void>
-  addListener(event: 'epub', fn: () => void): Promise<{ remove(): Promise<void> }>
-  verifyImport(options: { id: string; staged?: string }): Promise<void>
-  incoming(): Promise<{ path?: string }>
-  list(): Promise<{ records: Book[] }>
-  put(arg: { record: Book }): Promise<void>
-}>('ReadingStore')
+const storage = registerPlugin<
+  Store & {
+    remove(arg: { id: string }): Promise<void>
+    addListener(event: 'epub', fn: () => void): Promise<{ remove(): Promise<void> }>
+    verifyImport(options: { id: string; staged?: string }): Promise<void>
+    incoming(): Promise<{ path?: string }>
+    list(): Promise<{ records: Book[] }>
+    put(arg: { record: Book }): Promise<void>
+  }
+>('ReadingStore')
 async function persist(book: Book) {
   if (!native) {
     await (await db).put('books', book, book.id)
@@ -331,11 +348,11 @@ const importedFiles = new WeakMap<Book, File>()
 function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: Book) => void }) {
   const current = useRef(book)
   const [position, locate] = useState({ chapter: '', minutes: 0, index: 0 })
-  const [awake, stay] = useState(localStorage.getItem('awake') === 'true')
-  const [locked, lock] = useState(localStorage.getItem('locked') === 'true')
-  const [paper, tint] = useState(localStorage.getItem('paper') || 'Ivory')
+  const [awake, stay] = useState(deviceData.getItem('awake') === 'true')
+  const [locked, lock] = useState(deviceData.getItem('locked') === 'true')
+  const [paper, tint] = useState(deviceData.getItem('paper') || 'Ivory')
   const [seek, slide] = useState<number>()
-  const [night, toggle] = useState(localStorage.getItem('night') === 'true')
+  const [night, toggle] = useState(deviceData.getItem('night') === 'true')
   // Android resizes the WebView when the keyboard opens. Anchor notes before reflow.
   const [editing, edit] = useState<Book | null>(null)
   const [draft, write] = useState('')
@@ -367,10 +384,18 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   const host = useRef<HTMLDivElement>(null),
     view = useRef<ReturnType<typeof viewElement> | null>(null)
   const [error, setError] = useState(false),
-    [size, font] = useState(Number(localStorage.getItem('size')) || 19),
+    [size, font] = useState(Number(deviceData.getItem('size')) || 19),
     [progress, setProgress] = useState<number>()
   const fontURL = useRef('')
-  useReadingTime(prefs().tracking && progress !== undefined && !editing && !error)
+  useReadingTime(prefs().tracking && progress !== undefined && !error, book.id)
+  useEffect(() => {
+    const warn = () =>
+      alert(
+        t('Storage full. Reading time could not be saved.', 'التخزين ممتلئ. تعذر حفظ وقت القراءة.')
+      )
+    window.addEventListener('interleaf-history-full', warn, { once: true })
+    return () => window.removeEventListener('interleaf-history-full', warn)
+  }, [])
   const [selection, pick] = useState<{ text: string; cfi: string; doc: Document }>()
   const [speed, setSpeed] = useState(preferredSpeed)
   const styleDialog = useRef<HTMLDialogElement>(null)
@@ -378,10 +403,10 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
   useLayoutEffect(() => {
     if (panel) styleDialog.current?.showModal()
   }, [panel])
-  const [family, face] = useState(localStorage.getItem('family') || 'serif')
-  const [spacing, leading] = useState(Number(localStorage.getItem('leading')) || 1.65)
-  const [margin, inset] = useState(Number(localStorage.getItem('margin')) || 6)
-  const [layout, setLayout] = useState(() => localStorage.getItem('pageLayout') || 'auto')
+  const [family, face] = useState(deviceData.getItem('family') || 'serif')
+  const [spacing, leading] = useState(Number(deviceData.getItem('leading')) || 1.65)
+  const [margin, inset] = useState(Number(deviceData.getItem('margin')) || 6)
+  const [layout, setLayout] = useState(() => deviceData.getItem('pageLayout') || 'auto')
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [reflowable, setReflowable] = useState(false)
   useLayoutEffect(() => {
@@ -400,16 +425,27 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     area.width > area.height &&
     area.height >= 360 &&
     area.width >= Math.max(760, size * 36)
-  const spread = supportsSpread && layout !== 'single' && (layout === 'double' || area.width >= 900)
+  const [scroll, setScroll] = useState(() => deviceData.getItem('readerFlow') === 'scrolled')
+  const scrolling = reflowable && scroll
+  const spread =
+    !scrolling &&
+    supportsSpread &&
+    layout !== 'single' &&
+    (layout === 'double' || area.width >= 900)
   useLayoutEffect(() => {
     const renderer = view.current?.renderer
     if (!renderer || !reflowable || !area.width) return
+    const flow = scrolling ? 'scrolled' : 'paginated'
+    if ((renderer.getAttribute('flow') === 'scrolled') !== scrolling) {
+      renderer.setAttribute('flow', flow)
+      window.dispatchEvent(new Event('interleaf-speed'))
+    }
     renderer.setAttribute('max-column-count', spread ? '2' : '1')
     renderer.setAttribute('gap', (spread ? margin : margin * 2) + '%')
     // Foliate divides the available width by the maximum line width.
     renderer.setAttribute('max-inline-size', Math.ceil(area.width / (spread ? 2 : 1)) + 'px')
     renderer.render?.()
-  }, [area, spread, margin, reflowable])
+  }, [area, spread, margin, reflowable, scrolling])
   function style(v: ReturnType<typeof viewElement>, s: number) {
     v.renderer.setStyles?.(
       (fontURL.current ? `@font-face{font-family:UserFont;src:url("${fontURL.current}")}` : '') +
@@ -494,6 +530,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           hide((old) => !old)
         })
       })
+      if (scroll && v.renderer.localName === 'foliate-paginator')
+        v.renderer.setAttribute('flow', 'scrolled')
       disconnect = connectTurns(v.renderer, host.current!)
       setReflowable(v.renderer.localName === 'foliate-paginator')
       v.renderer.setAttribute('margin', '8px')
@@ -555,7 +593,14 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               onClick={() => {
                 const { text, cfi, doc } = selection
                 const b = current.current
-                const mark = { text, cfi, color, date: Date.now(), fraction: b.fraction || 0 }
+                const mark = {
+                  id: crypto.randomUUID(),
+                  text,
+                  cfi,
+                  color,
+                  date: Date.now(),
+                  fraction: b.fraction || 0
+                }
                 current.current = {
                   ...b,
                   places: [mark, ...(b.places || []).filter((p) => !p.color || p.cfi !== cfi)]
@@ -605,7 +650,26 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           </button>
           <h2 id="style-heading">{t('Reading style')}</h2>
           <h3>{t('Layout', 'التخطيط')}</h3>
-          {reflowable && (supportsSpread || layout === 'double') && (
+          {reflowable && (
+            <fieldset>
+              <legend>{t('Reading mode', 'وضع القراءة')}</legend>
+              <div className="speed">
+                {[false, true].map((vertical) => (
+                  <button
+                    key={String(vertical)}
+                    aria-pressed={scrolling === vertical}
+                    onClick={() => {
+                      setScroll(vertical)
+                      deviceData.setItem('readerFlow', vertical ? 'scrolled' : 'paginated')
+                    }}
+                  >
+                    {vertical ? t('Vertical scroll', 'تمرير عمودي') : t('Pages', 'صفحات')}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!scrolling && reflowable && (supportsSpread || layout === 'double') && (
             <fieldset>
               <legend>{t('Page layout', 'تخطيط الصفحات')}</legend>
               <div className="speed">
@@ -621,7 +685,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                     disabled={key === 'double' && !supportsSpread}
                     onClick={() => {
                       setLayout(key)
-                      localStorage.setItem('pageLayout', key)
+                      deviceData.setItem('pageLayout', key)
                     }}
                   >
                     {label}
@@ -638,28 +702,30 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               )}
             </fieldset>
           )}
-          <fieldset>
-            <legend>{t('Page turn')}</legend>
-            <div className="speed">
-              {(Object.keys(speeds) as Speed[]).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={name === speed}
-                  onClick={() => {
-                    setSpeed(name)
-                    localStorage.setItem('turnSpeed', name)
-                    window.dispatchEvent(new Event('interleaf-speed'))
-                  }}
-                >
-                  {t(name)}
-                </button>
-              ))}
-            </div>
-            <small className="motion-note">
-              {t('Animations are off while reduced motion is enabled.')}
-            </small>
-          </fieldset>
+          {!scrolling && (
+            <fieldset>
+              <legend>{t('Page turn')}</legend>
+              <div className="speed">
+                {(Object.keys(speeds) as Speed[]).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={name === speed}
+                    onClick={() => {
+                      setSpeed(name)
+                      deviceData.setItem('turnSpeed', name)
+                      window.dispatchEvent(new Event('interleaf-speed'))
+                    }}
+                  >
+                    {t(name)}
+                  </button>
+                ))}
+              </div>
+              <small className="motion-note">
+                {t('Animations are off while reduced motion is enabled.')}
+              </small>
+            </fieldset>
+          )}
           <h3>{t('Appearance', 'المظهر')}</h3>
           <label>
             {t('Paper')}
@@ -667,9 +733,9 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               value={paper}
               onChange={(e) => {
                 tint(e.target.value)
-                localStorage.setItem('paper', e.target.value)
+                deviceData.setItem('paper', e.target.value)
                 toggle(false)
-                localStorage.setItem('night', 'false')
+                deviceData.setItem('night', 'false')
               }}
             >
               {['Ivory', 'Sepia', 'White'].map((p) => (
@@ -688,7 +754,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                   checked={awake}
                   onChange={(e) => {
                     stay(e.target.checked)
-                    localStorage.setItem('awake', String(e.target.checked))
+                    deviceData.setItem('awake', String(e.target.checked))
                   }}
                 />
               </label>
@@ -699,7 +765,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                   checked={locked}
                   onChange={(e) => {
                     lock(e.target.checked)
-                    localStorage.setItem('locked', String(e.target.checked))
+                    deviceData.setItem('locked', String(e.target.checked))
                   }}
                 />
               </label>
@@ -712,7 +778,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               value={family}
               onChange={(e) => {
                 face(e.target.value)
-                localStorage.setItem('family', e.target.value)
+                deviceData.setItem('family', e.target.value)
               }}
             >
               {[
@@ -746,7 +812,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
                 step={step}
                 onChange={(e) => {
                   update(Number(e.target.value))
-                  localStorage.setItem(key, e.target.value)
+                  deviceData.setItem(key, e.target.value)
                 }}
               />
               {value}
@@ -771,7 +837,13 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               current.current = {
                 ...b,
                 places: [
-                  { cfi: b.cfi, fraction: b.fraction || 0, text: draft.trim(), date: Date.now() },
+                  {
+                    id: crypto.randomUUID(),
+                    cfi: b.cfi,
+                    fraction: b.fraction || 0,
+                    text: draft.trim(),
+                    date: Date.now()
+                  },
                   ...(b.places || [])
                 ]
               }
@@ -826,7 +898,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           aria-pressed={night}
           onClick={() => {
             toggle(!night)
-            localStorage.setItem('night', String(!night))
+            deviceData.setItem('night', String(!night))
           }}
         >
           {night ? <Sun size={19} /> : <Moon size={19} />}
@@ -861,7 +933,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         />
         <button
           disabled={progress === undefined}
-          aria-label={t('Previous page')}
+          aria-label={scrolling ? t('Scroll up', 'تمرير لأعلى') : t('Previous page')}
           onClick={() => view.current?.prev()}
         >
           <ChevronLeft />
@@ -875,7 +947,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
         </output>
         <button
           disabled={progress === undefined}
-          aria-label={t('Next page')}
+          aria-label={scrolling ? t('Scroll down', 'تمرير لأسفل') : t('Next page')}
           onClick={() => view.current?.next()}
         >
           <ChevronRight />
@@ -1017,7 +1089,7 @@ function App() {
     [ready, loaded] = useState(false)
   const [createdShelves, setCreatedShelves] = useState<string[]>(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem('interleaf-shelves') || '[]')
+      const stored = JSON.parse(deviceData.getItem('interleaf-shelves') || '[]')
       return Array.isArray(stored) ? stored.filter((x): x is string => typeof x === 'string') : []
     } catch {
       return []
@@ -1046,7 +1118,7 @@ function App() {
     setPanel(undefined)
     moveBooks([])
   }
-  const shelves = shelfNames([...createdShelves, ...books.map((b) => b.shelf || '')])
+  const shelves = shelfNames([...createdShelves, ...books.flatMap(memberships)])
   const homeShelf = p.homeCollection.startsWith('shelf:') ? p.homeCollection.slice(6) : ''
   const homeFilter = homeShelf ? 'All' : p.homeCollection
   function openCollection(name = '', status = 'All') {
@@ -1184,12 +1256,20 @@ function App() {
       stale = true
     }
   }, [ready, active, books, busy])
+  function dated(book: Book, old?: Book) {
+    if (book.status !== 'Finished')
+      return book.finishedAt ? { ...book, finishedAt: undefined } : book
+    if (book.finishedAt || old?.status === 'Finished') return book
+    return { ...book, finishedAt: Date.now() }
+  }
   async function commitBooks(updated: Book[], names = shelves, deleted: Book[] = []) {
     if (transferring.current || busy || !ready) return false
     transferring.current = true
     wait(true)
     warn('')
     try {
+      const previous = new Map(books.map((b) => [b.id, b]))
+      updated = updated.map((book) => dated(book, previous.get(book.id)))
       if (deleted.length) await snapshot(books)
       const d = await db
       const tx = d.transaction(['books', 'files'], 'readwrite')
@@ -1220,7 +1300,7 @@ function App() {
         }
       const replacements = new Map(updated.map((b) => [b.id, b]))
       const removed = new Set(deleted.map((b) => b.id))
-      for (const b of deleted) if (b.id.length === 1) localStorage.setItem('hidden/' + b.id, '1')
+      for (const b of deleted) if (b.id.length === 1) deviceData.setItem('hidden/' + b.id, '1')
       set((old) => old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b))
       setCreatedShelves(catalog)
       selectBooks(undefined)
@@ -1274,12 +1354,17 @@ function App() {
       )
     )
       return
-    const affected = books.filter((b) => shelfKey(b.shelf) === shelfKey(managed))
+    const affected = books.filter((b) => onShelf(b, managed))
     const names = shelves.filter((name) => name !== managed)
     if (next) names.push(next)
     if (
       await commitBooks(
-        affected.map((b) => ({ ...b, shelf: next })),
+        affected.map((b) =>
+          withShelves(
+            b,
+            memberships(b).map((n) => (shelfKey(n) === shelfKey(managed) ? next : n))
+          )
+        ),
         names
       )
     ) {
@@ -1290,7 +1375,7 @@ function App() {
   async function assign(rows: Book[], name: string) {
     if (
       (await commitBooks(
-        rows.map((b) => ({ ...b, shelf: name })),
+        rows.map((b) => withShelves(b, [...memberships(b), name])),
         [...shelves, name]
       )) &&
       selection &&
@@ -1309,7 +1394,8 @@ function App() {
           await backup(
             books.filter((b) => !samples.includes(b)),
             (id) => (books.find((b) => b.id === id)?.onDisk ? readNative(id) : d.get('files', id)),
-            shelves
+            shelves,
+            true
           )
         )
         report('Backup prepared. Keep a copy outside the app.')
@@ -1318,22 +1404,26 @@ function App() {
         const restored = shelfNames([
           ...shelves,
           ...archive.shelves,
-          ...archive.records.map((row) => row.book.shelf || '')
+          ...archive.records.flatMap((row) => memberships(row.book))
         ])
         const rows = archive.records.filter(
           ({ book }) =>
             (fixtures || !/^[012]$/.test(book.id)) &&
             !books.some((b) => b.id === book.id && !samples.includes(b))
         )
-        if (!rows.length && restored.length === shelves.length) {
+        if (!rows.length && restored.length === shelves.length && !archive.history.hasChanges) {
           report('All books already exist. Nothing changed.')
           return
         }
         if (
           !confirm(
             t(
-              'Restore shelves and ' + rows.length + ' books? Existing records will be kept.',
-              'هل تريد استعادة الكتب (' + rows.length + ')؟ ستبقى السجلات الحالية.'
+              'Restore missing history, preferences, shelves and ' +
+                rows.length +
+                ' books? Existing records will be kept.',
+              'استعادة السجل والتفضيلات والرفوف والكتب المفقودة (' +
+                rows.length +
+                ')؟ ستبقى السجلات الحالية.'
             )
           )
         )
@@ -1353,9 +1443,20 @@ function App() {
           ...rows.map((r) => r.book),
           ...old.filter((b) => !rows.some((r) => r.book.id === b.id))
         ])
+        try {
+          archive.history.restore()
+        } catch {
+          report(
+            t(
+              'Library restored. Not enough space for reading history and settings.',
+              'تمت استعادة المكتبة. لا توجد مساحة كافية للسجل والإعدادات.'
+            )
+          )
+          return
+        }
         report(
           !rows.length
-            ? t('Shelves restored.', 'تمت استعادة الرفوف.')
+            ? t('Backup restored.', 'تمت استعادة النسخة الاحتياطية.')
             : t(
                 'Restored ' + rows.length + (rows.length === 1 ? ' book.' : ' books.'),
                 'تمت استعادة الكتب (' + rows.length + ').'
@@ -1376,14 +1477,14 @@ function App() {
     library()
       .then(async (rows) => {
         const stored = await (await db).get('files', 'shelves')
-        const names = shelfNames([...(stored ?? createdShelves), ...rows.map((b) => b.shelf || '')])
+        const names = shelfNames([...(stored ?? createdShelves), ...rows.flatMap(memberships)])
         setCreatedShelves(names)
         if (homeShelf && !names.includes(homeShelf)) change({ homeCollection: 'All' })
         set(
           [
             ...rows.filter((b) => fixtures || !/^[012]$/.test(b.id)),
             ...samples.filter(
-              (b) => !localStorage.getItem('hidden/' + b.id) && !rows.some((r) => r.id === b.id)
+              (b) => !deviceData.getItem('hidden/' + b.id) && !rows.some((r) => r.id === b.id)
             )
           ].sort((a, b) => b.time - a.time)
         )
@@ -1406,16 +1507,17 @@ function App() {
       })
   }, [])
   useEffect(() => {
-    if (
-      shelf &&
-      !createdShelves.includes(shelf) &&
-      !books.some((b) => shelfKey(b.shelf) === shelfKey(shelf))
-    )
+    if (shelf && !createdShelves.includes(shelf) && !books.some((b) => onShelf(b, shelf)))
       selectShelf('')
   }, [books, shelf, createdShelves])
   function save(b: Book) {
-    if (b.shelf && !createdShelves.some((name) => shelfKey(name) === shelfKey(b.shelf))) {
-      const names = shelfNames([...shelves, b.shelf])
+    if (b.status === 'Finished' || b.finishedAt)
+      b = dated(
+        b,
+        books.find((old) => old.id === b.id)
+      )
+    if (memberships(b).some((n) => !createdShelves.includes(n))) {
+      const names = shelfNames([...shelves, ...memberships(b)])
       setCreatedShelves(names)
       db.then((d) => d.put('files', names, 'shelves')).catch(() =>
         warn('Could not save changes. Check device storage.')
@@ -1513,8 +1615,10 @@ function App() {
           return date === place.date ? place : { ...place, date }
         })
         const attached: Book = {
-          ...known,
-          ...target,
+          ...withShelves({ ...known, ...target }, [
+            ...memberships(target),
+            ...(known ? memberships(known) : [])
+          ]),
           subjects: [
             ...new Set([
               ...(target.subjects || []),
@@ -1529,7 +1633,6 @@ function App() {
           cover: target.cover || known?.cover || cover,
           marked: target.marked || known?.marked,
           rating: target.rating ?? known?.rating,
-          shelf: target.shelf || known?.shelf,
           status:
             known?.cfi && target.status === 'Want to read'
               ? known.status || 'Reading'
@@ -1725,9 +1828,9 @@ function App() {
       {panel === 'move' && (
         <ShelfPicker
           names={shelves}
-          value={moving.length === 1 ? moving[0].shelf || '' : undefined}
+          books={moving}
           close={closePanel}
-          choose={(name) => assign(moving, name)}
+          apply={(rows) => commitBooks(rows, [...shelves, ...rows.flatMap(memberships)])}
         />
       )}
       {panel === 'create' && (
@@ -1858,10 +1961,12 @@ function App() {
                   <ChevronDown size={16} />
                 </button>
                 <button
-                  aria-label={t('Shelf') + ' · ' + (selected.shelf || t('No shelf'))}
+                  aria-label={
+                    t('Shelf') + ' · ' + (memberships(selected).join(' · ') || t('No shelf'))
+                  }
                   onClick={() => move([selected])}
                 >
-                  <span dir="auto">{selected.shelf || t('No shelf')}</span>
+                  <span dir="auto">{memberships(selected).join(' · ') || t('No shelf')}</span>
                   <ChevronDown size={16} />
                 </button>
               </div>
@@ -1911,6 +2016,7 @@ function App() {
             <Notes books={[selected]} save={save} open={open} detail />
           </div>
         </div>
+        <BookStats book={selected} />
         <Similar key={selected.id} books={books} book={selected} show={show}>
           {prefs().online && (
             <Discover
@@ -1939,7 +2045,7 @@ function App() {
           .filter(
             (b) =>
               matchesBook(b, filter, shelf) &&
-              [b.title, b.author, b.isbn, b.shelf]
+              [b.title, b.author, b.isbn, ...memberships(b)]
                 .join(' ')
                 .toLowerCase()
                 .includes(query.trim().toLowerCase())
@@ -1987,7 +2093,7 @@ function App() {
             }}
           >
             <LibraryBig />
-            {t('Move to shelf')}
+            {t('Edit shelves', 'تعديل الرفوف')}
           </button>
           <button onClick={() => startSelecting(quick)}>
             <ListChecks />
@@ -2091,8 +2197,8 @@ function App() {
         <Sheet title="Library backup" close={() => manage(false)}>
           <p>
             {t(
-              'Includes shelves, books, EPUB files, covers and journal entries. Store the unencrypted file privately. Restore adds missing books only.',
-              'تشمل النسخة الرفوف والكتب وملفات EPUB والأغلفة واليوميات. احفظ الملف غير المشفّر في مكان خاص. تُضاف الكتب المفقودة فقط.'
+              'Includes books, shelves, notes, reading history, goals and display preferences. Store this unencrypted file privately. Restore keeps existing records and settings.',
+              'تشمل الكتب والرفوف والملاحظات وسجل القراءة والأهداف وإعدادات العرض. احفظ الملف غير المشفّر في مكان خاص. تُحفظ السجلات الحالية.'
             )}
           </p>
           <div className="actions">
@@ -2247,7 +2353,7 @@ function App() {
               )}
               {(p.activity || p.guide) && (
                 <div className="home-side">
-                  {p.activity && <Activity />}
+                  {p.activity && <Activity books={books} />}
                   {p.guide && (
                     <Guide
                       close={() => change({ guide: false })}
@@ -2404,7 +2510,7 @@ function App() {
                         <p className="selection-hint">
                           {destination ? (
                             <>
-                              {t('Move to ', 'نقل إلى ')}
+                              {t('Add to ', 'إضافة إلى ')}
                               <bdi>{destination}</bdi>
                             </>
                           ) : (
@@ -2534,7 +2640,7 @@ function App() {
             onClick={() => (destination ? assign(chosen, destination) : move(chosen))}
           >
             <LibraryBig />
-            {destination ? t('Move selected books', 'نقل الكتب المحددة') : t('Shelf')}
+            {destination ? t('Add selected books', 'إضافة الكتب المحددة') : t('Shelf')}
           </button>
           {!destination && (
             <>
@@ -2580,7 +2686,23 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+async function startApp() {
+  if (native) {
+    try {
+      await deviceData.initialize(storage)
+    } catch {
+      alert(
+        t(
+          'Device settings unavailable. Changes may not persist.',
+          'إعدادات الجهاز غير متاحة. قد لا تُحفظ التغييرات.'
+        )
+      )
+    }
+  }
+  loadPreferences()
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+void startApp()
 
 async function thumbnail(book: Awaited<ReturnType<typeof makeBook>>) {
   const blob = await book.getCover()

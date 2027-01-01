@@ -1,10 +1,11 @@
+import { deviceData } from './deviceData'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import type { Book } from './main'
-import { t, prefs } from './preferences'
+import { t, prefs, change } from './preferences'
 
 export const maxSize = 300 * 1024 * 1024
 export async function fingerprint(file: Blob) {
@@ -110,10 +111,83 @@ export async function storeNative(id: string, file: File) {
 export async function eraseNative(id: string) {
   await Filesystem.deleteFile(nativePath(id))
 }
+// Only portable display settings and reading data belong in a library export.
+const readerOptions: Record<string, string[]> = {
+  readerFlow: ['scrolled', 'paginated'],
+  pageLayout: ['auto', 'single', 'double'],
+  night: ['true', 'false'],
+  paper: ['White', 'Ivory', 'Sepia'],
+  turnSpeed: ['Paper', 'Swift', 'Instant'],
+  family: ['serif', 'sans-serif', 'monospace', 'Literata', 'Atkinson']
+}
+function portable(key: string, value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  if (Object.hasOwn(readerOptions, key)) return readerOptions[key].includes(value)
+  if (!/^\d+(\.\d+)?$/.test(value)) return false
+  const n = Number(value)
+  if (key === 'size') return n >= 14 && n <= 32
+  if (key === 'margin') return n >= 2 && n <= 14
+  if (key === 'leading') return n >= 1.2 && n <= 2.1
+  if (key === 'goal') return [5, 10, 15, 20, 30, 45, 60].includes(n)
+  if (/^annual(Hours|Books)\/\d{4}$/.test(key))
+    return Number.isInteger(n) && n >= 0 && n <= 500 && (!key.startsWith('annualHours') || n > 0)
+  if (/^seconds\/\d{4}-\d{1,2}-\d{1,2}$/.test(key)) return n <= 90000
+  return /^session\/[a-zA-Z0-9-]{1,100}\/\d{1,14}\/[a-f0-9-]{36}$/.test(key) && n <= 31536000
+}
+function history() {
+  const { accent, theme, language, featured, activity, shelf, homeCollection } = prefs()
+  return {
+    display: { accent, theme, language, featured, activity, shelf, homeCollection },
+    values: Object.fromEntries(
+      deviceData
+        .keys()
+        .filter((k) => portable(k, deviceData.getItem(k)))
+        .map((k) => [k, deviceData.getItem(k)])
+    )
+  }
+}
+function missingHistory(data?: ReturnType<typeof history>) {
+  const values = Object.entries(data?.values || {}).filter(
+    ([key, value]) => portable(key, value) && deviceData.getItem(key) === null
+  )
+  const display = deviceData.getItem('interleaf.preferences.v1') ? undefined : data?.display
+  if (
+    display &&
+    (!['Light', 'Dark', 'System'].includes(display.theme) ||
+      !['en', 'ar'].includes(display.language) ||
+      !['Black', 'Clay', 'Indigo', 'Berry'].includes(display.accent) ||
+      typeof display.homeCollection !== 'string' ||
+      (!['All', 'Reading', 'Saved', 'Want to read'].includes(display.homeCollection) &&
+        !display.homeCollection.startsWith('shelf:')) ||
+      ![display.featured, display.activity, display.shelf].every((v) => typeof v === 'boolean'))
+  )
+    throw Error('Invalid display preferences')
+  return {
+    hasChanges: !!display || values.length > 0,
+    restore() {
+      const added: string[] = []
+      try {
+        for (const [key, value] of values) {
+          if (deviceData.getItem(key) !== null) continue
+          deviceData.setItem(key, value!)
+          added.push(key)
+        }
+        if (display) {
+          const { accent, theme, language, featured, activity, shelf, homeCollection } = display
+          change({ accent, theme, language, featured, activity, shelf, homeCollection })
+        }
+      } catch (error) {
+        for (const key of added) deviceData.removeItem(key)
+        throw error
+      }
+    }
+  }
+}
 export async function backup(
   books: Book[],
   get: (id: string) => Promise<File | undefined>,
-  shelves: string[] = []
+  shelves: string[] = [],
+  includeHistory = false
 ) {
   const parts: Blob[] = []
   const rows = []
@@ -124,7 +198,14 @@ export async function backup(
     rows.push({ book, size: f?.size || 0 })
     if (f) parts.push(f)
   }
-  const manifest = new Blob([JSON.stringify({ format: 'interleaf-mobile-1', rows, shelves })])
+  const manifest = new Blob([
+    JSON.stringify({
+      format: 'interleaf-mobile-1',
+      rows,
+      shelves,
+      history: includeHistory ? history() : undefined
+    })
+  ])
   if (manifest.size > 64 * 1024 * 1024) throw Error('Manifest too large')
   const size = new DataView(new ArrayBuffer(4))
   size.setUint32(0, manifest.size)
@@ -148,6 +229,13 @@ export async function unpack(file: File) {
       n < 0 ||
       n > maxSize ||
       pos + n > file.size ||
+      (b.otherShelves != null &&
+        (!Array.isArray(b.otherShelves) ||
+          b.otherShelves.some((name: unknown) => typeof name !== 'string'))) ||
+      (b.finishedAt != null &&
+        (!Number.isSafeInteger(b.finishedAt) ||
+          b.finishedAt < 0 ||
+          b.finishedAt > 8640000000000000)) ||
       typeof b.title !== 'string' ||
       typeof b.author !== 'string' ||
       !Number.isFinite(b.time) ||
@@ -164,6 +252,7 @@ export async function unpack(file: File) {
         (!Array.isArray(b.places) ||
           b.places.some(
             (p) =>
+              (p.id != null && typeof p.id !== 'string') ||
               typeof p.text !== 'string' ||
               typeof p.cfi !== 'string' ||
               !Number.isFinite(p.date) ||
@@ -198,7 +287,7 @@ export async function unpack(file: File) {
   if (pos !== file.size) throw Error()
   const shelves: string[] = manifest.shelves ?? []
   if (!Array.isArray(shelves) || shelves.some((name) => typeof name !== 'string')) throw Error()
-  return { records, shelves }
+  return { records, shelves, history: missingHistory(manifest.history) }
 }
 
 export function markdown(books: Book[]) {

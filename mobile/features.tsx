@@ -1,3 +1,5 @@
+import { deviceData } from './deviceData'
+import { memberships, onShelf } from './shelves'
 import {
   googleSearch,
   googleImage,
@@ -17,8 +19,8 @@ import { BookOpen, Compass, ChevronRight, Clock3 } from 'lucide-react'
 import type { Book } from './main'
 
 import { day, seconds } from './readingTime'
-export function Activity() {
-  const [goal, set] = useState(Number(localStorage.getItem('goal') || 15))
+export function Activity({ books }: { books: Book[] }) {
+  const [goal, set] = useState(Number(deviceData.getItem('goal') || 15))
   const [report, openReport] = useState(false)
   const [more, expand] = useState(false)
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -69,7 +71,7 @@ export function Activity() {
                 value={goal}
                 onChange={(e) => {
                   set(Number(e.target.value))
-                  localStorage.setItem('goal', e.target.value)
+                  deviceData.setItem('goal', e.target.value)
                 }}
               >
                 {[5, 10, 15, 20, 30, 45, 60].map((n) => (
@@ -86,7 +88,7 @@ export function Activity() {
           </div>
         )}
       </aside>
-      {report && <Report close={() => openReport(false)} goal={goal} />}
+      {report && <Report books={books} close={() => openReport(false)} goal={goal} />}
     </>
   )
 }
@@ -241,14 +243,14 @@ function topicsFor(book: Book): Topic[] {
 }
 function dismissedKeys(): string[] {
   try {
-    const keys = JSON.parse(localStorage.getItem('dismissed-works') || '[]')
+    const keys = JSON.parse(deviceData.getItem('dismissed-works') || '[]')
     return Array.isArray(keys) ? keys : []
   } catch {
     return []
   }
 }
 function match(a: Book, b: Book) {
-  if (a.shelf && b.shelf && norm(a.shelf) === norm(b.shelf)) return 3
+  if (memberships(a).some((name) => onShelf(b, name))) return 3
   if (norm(a.author) === norm(b.author) && !['', 'unknown author'].includes(norm(a.author)))
     return 2
   return sharedSubject(a, b) ? 1 : 0
@@ -347,8 +349,8 @@ export function Discover({
     for (const b of liked) {
       const author = norm(b.author)
       if (author && author !== 'unknown author') authors.set(author, (authors.get(author) || 0) + 1)
-      if (b.shelf) {
-        const shelf = norm(b.shelf)
+      for (const name of memberships(b)) {
+        const shelf = norm(name)
         shelves.set(shelf, (shelves.get(shelf) || 0) + 1)
       }
     }
@@ -357,12 +359,11 @@ export function Discover({
       .map((b) => {
         const self = b.marked || (b.rating || 0) >= 4 ? 1 : 0
         const shared = subjects(b).find((name) => (topics.get(norm(name)) || 0) > self)
-        const affinity =
-          b.shelf && (shelves.get(norm(b.shelf)) || 0) > self
-            ? 3
-            : (authors.get(norm(b.author)) || 0) > self
-              ? 2
-              : 0
+        const affinity = memberships(b).some((name) => (shelves.get(norm(name)) || 0) > self)
+          ? 3
+          : (authors.get(norm(b.author)) || 0) > self
+            ? 2
+            : 0
         return {
           b,
           score: (b.marked ? 5 : 0) + affinity + (shared ? 1 : 0),
@@ -622,7 +623,7 @@ export function Discover({
                   className="reset-suggestions"
                   onClick={() => {
                     dismiss([])
-                    localStorage.removeItem('dismissed-works')
+                    deviceData.removeItem('dismissed-works')
                   }}
                 >
                   {t('Show hidden suggestions', 'إظهار الاقتراحات المخفية')}
@@ -675,7 +676,7 @@ export function Discover({
                       onClick={() => {
                         const next = [...dismissed, h.key].slice(-300)
                         dismiss(next)
-                        localStorage.setItem('dismissed-works', JSON.stringify(next))
+                        deviceData.setItem('dismissed-works', JSON.stringify(next))
                       }}
                     >
                       {t('Not interested', 'غير مهتم')}

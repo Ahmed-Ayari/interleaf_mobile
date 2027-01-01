@@ -18,7 +18,7 @@ Reminders use Android local notifications and require notification permission wh
 
 ## Backups and deletion
 
-Backups and exported files are unencrypted. Share only with destinations you trust. Android's share sheet passes files to the destination you select. Removing a book deletes its live entry, but an earlier copy can remain in the local recovery snapshot until replaced. Uninstalling clears app-private storage. Copies you saved or sent elsewhere must be deleted separately.
+Manual backups include daily reading totals, per-book session times, goals, reader settings and display preferences. Backups and exported files are unencrypted. Share only with destinations you trust. Android's share sheet passes files to the destination you select. Removing a book deletes its live entry, but an earlier copy can remain in the local recovery snapshot until replaced. Uninstalling clears app-private storage. Copies you saved or sent elsewhere must be deleted separately.
 
 ## Contact
 

@@ -1640,3 +1640,46 @@ article .type h3 {
 .sheet .note-actions {
   flex-wrap: wrap;
 }
+
+main .book-stats {
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+  text-align: start;
+}
+main .book-stats summary {
+  padding-block: 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+main .sheet .period-tabs {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--wash);
+}
+.period-tabs button {
+  flex: 1;
+  min-height: 44px;
+}
+main .period-tabs button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+main .sheet .reading-bars {
+  display: grid;
+  gap: 10px;
+  margin-block: 18px;
+}
+main .sheet .reading-bars > div {
+  display: grid;
+  grid-template-columns: 4em 1fr auto;
+  gap: 10px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.reading-bars progress {
+  width: 100%;
+  min-width: 0;
+  height: 10px;
+  accent-color: var(--accent);
+}

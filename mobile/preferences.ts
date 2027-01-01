@@ -1,3 +1,4 @@
+import { deviceData } from './deviceData'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { openDB } from 'idb'
@@ -21,11 +22,13 @@ export const defaults = {
 export type Preferences = typeof defaults
 const key = 'interleaf.preferences.v1'
 let current = { ...defaults }
-try {
-  current = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }
-  if (current.accent === 'Forest') current.accent = 'Black'
-} catch {
-  /* Invalid preferences should not block access to the library. */
+export function loadPreferences() {
+  try {
+    current = { ...defaults, ...JSON.parse(deviceData.getItem(key) || '{}') }
+    if (current.accent === 'Forest') current.accent = 'Black'
+  } catch {
+    /* Invalid preferences should not block access to the library. */
+  }
 }
 const listeners = new Set<() => void>()
 function subscribe(fn: () => void) {
@@ -37,7 +40,7 @@ function subscribe(fn: () => void) {
 export const prefs = () => current
 export function change(patch: Partial<Preferences>) {
   const next = { ...current, ...patch }
-  localStorage.setItem(key, JSON.stringify(next))
+  deviceData.setItem(key, JSON.stringify(next))
   current = next
   listeners.forEach((fn) => fn())
 }
@@ -77,10 +80,10 @@ export async function setFont(file?: File) {
     if (file.size > 8 * 1024 * 1024 || !/[.](woff2?|otf|ttf)$/i.test(file.name)) throw Error()
     await new FontFace('UserFont', await file.arrayBuffer()).load()
     await (await fonts()).put('reader', file, 'custom')
-    localStorage.setItem('family', 'UserFont')
+    deviceData.setItem('family', 'UserFont')
   } else {
     await (await fonts()).delete('reader', 'custom')
-    if (localStorage.getItem('family') === 'UserFont') localStorage.removeItem('family')
+    if (deviceData.getItem('family') === 'UserFont') deviceData.removeItem('family')
   }
   change({ font: file?.name || '' })
 }

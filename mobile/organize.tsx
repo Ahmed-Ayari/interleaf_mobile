@@ -1,4 +1,4 @@
-import { ShelfPicker } from './shelves'
+import { memberships, ShelfPicker } from './shelves'
 import { searchCatalog, isbnKey, metadata, type Result } from './catalog'
 import { t, prefs } from './preferences'
 import { IsbnScanner } from './IsbnScanner'
@@ -279,11 +279,11 @@ export function BookEditor({
     >
       {picking && (
         <ShelfPicker
-          names={shelves}
-          value={b.shelf || ''}
+          names={[...shelves, ...memberships(b)]}
+          books={[b]}
           close={() => pick(false)}
-          choose={(name) => {
-            edit({ ...b, shelf: name })
+          apply={([next]) => {
+            edit(next)
             pick(false)
           }}
         />
@@ -338,11 +338,11 @@ export function BookEditor({
           <div className="shelf-field">
             <span>{t('Shelf')}</span>
             <button
-              aria-label={t('Shelf') + ' · ' + (b.shelf || t('No shelf'))}
+              aria-label={t('Shelf') + ' · ' + (memberships(b).join(' · ') || t('No shelf'))}
               type="button"
               onClick={() => pick(true)}
             >
-              <bdi>{b.shelf || t('No shelf')}</bdi>
+              <bdi>{memberships(b).join(' · ') || t('No shelf')}</bdi>
               <ChevronRight size={18} />
             </button>
           </div>
@@ -487,6 +487,7 @@ export function Notes({
     if (!remove)
       records.unshift({
         ...place,
+        id: place.id || crypto.randomUUID(),
         text: draft,
         tags: tagList.join(', '),
         color: color || undefined

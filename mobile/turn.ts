@@ -1,7 +1,8 @@
+import { deviceData } from './deviceData'
 export const speeds = { Paper: 460, Swift: 270, Instant: 0 }
 export type Speed = keyof typeof speeds
 export function preferredSpeed(): Speed {
-  const key = localStorage.getItem('turnSpeed')
+  const key = deviceData.getItem('turnSpeed')
   return key === 'Swift' || key === 'Instant' ? key : 'Paper'
 }
 
@@ -50,7 +51,12 @@ export function connectTurns(renderer: Paginator, host: HTMLElement) {
   function configure() {
     chapter?.skipTransition()
     finish?.()
-    renderer.toggleAttribute('animated', !reduced.matches && preferredSpeed() !== 'Instant')
+    renderer.toggleAttribute(
+      'animated',
+      renderer.getAttribute('flow') !== 'scrolled' &&
+        !reduced.matches &&
+        preferredSpeed() !== 'Instant'
+    )
   }
   function visibility() {
     if (document.hidden) {

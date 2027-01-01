@@ -32,6 +32,7 @@ try {
       await page.getByLabel('Shelf name').fill('My shelf')
       await click('Create shelf')
     }
+    await click('Done')
     await page.locator('dialog select').selectOption('Finished')
     if (title === 'Attachment test')
       await page.locator('input[accept="image/*"]').setInputFiles({

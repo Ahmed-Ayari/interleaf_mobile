@@ -17,9 +17,19 @@ export function shelfNames(names: string[]) {
   return [...unique.values()].sort((a, b) => a.localeCompare(b))
 }
 
+export function memberships(book: Book) {
+  return shelfNames([book.shelf || '', ...(book.otherShelves || [])])
+}
+export function onShelf(book: Book, name: string) {
+  return memberships(book).some((n) => shelfKey(n) === shelfKey(name))
+}
+export function withShelves(book: Book, names: string[]) {
+  const [shelf = '', ...otherShelves] = shelfNames(names)
+  return { ...book, shelf, otherShelves }
+}
 export const homeOptions = ['All', 'Reading', 'Saved', 'Want to read']
 export function matchesBook(book: Book, filter: string, shelf: string) {
-  if (shelf && shelfKey(book.shelf) !== shelfKey(shelf)) return false
+  if (shelf && !onShelf(book, shelf)) return false
   if (filter === 'All') return true
   if (filter === 'Saved') return !!book.marked
   if (filter === 'Imported') return !book.manual && book.id.length > 1
@@ -73,44 +83,85 @@ export function ShelfName({
 
 export function ShelfPicker({
   names,
-  value,
+  books = [],
+  apply,
   choose,
   close,
   merge = false
 }: {
   names: string[]
-  value?: string
-  choose: (name: string) => void
+  books?: Book[]
+  apply?: (rows: Book[]) => void
+  choose?: (name: string) => void
   close: () => void
   merge?: boolean
 }) {
   const [creating, create] = useState(false)
   const [query, search] = useState('')
-  const matches = (merge ? names : ['', ...names]).filter((n) =>
-    shelfKey(n).includes(shelfKey(query))
-  )
-  if (creating) return <ShelfName names={names} submit={choose} close={() => create(false)} />
+  const [changes, setChanges] = useState(new Map<string, boolean>())
+  const all = shelfNames([...names, ...changes.keys()])
+  const matches = all.filter((n) => shelfKey(n).includes(shelfKey(query)))
+  function checked(name: string) {
+    if (changes.has(name)) return changes.get(name)!
+    const count = books.filter((b) => onShelf(b, name)).length
+    return count === 0 ? false : count === books.length ? true : 'mixed'
+  }
+  function toggle(name: string) {
+    setChanges(new Map(changes).set(name, checked(name) !== true))
+  }
+  function submit() {
+    apply?.(
+      books.map((book) =>
+        withShelves(
+          book,
+          all.filter((n) => changes.get(n) ?? onShelf(book, n))
+        )
+      )
+    )
+  }
+  if (creating)
+    return (
+      <ShelfName
+        names={all}
+        submit={(name) => {
+          toggle(name)
+          search('')
+          create(false)
+        }}
+        close={() => create(false)}
+      />
+    )
   return (
-    <Sheet title={merge ? 'Merge shelves' : 'Choose shelf'} close={close}>
-      {names.length > 5 && (
+    <Sheet dirty={!!changes.size} title={merge ? 'Merge shelves' : 'Choose shelf'} close={close}>
+      {!merge && (
+        <button className="add" disabled={!changes.size} onClick={submit}>
+          {t('Done')}
+        </button>
+      )}
+      {all.length > 5 && (
         <label className="note-field">
           {t('Search shelves', 'البحث في الرفوف')}
           <input type="search" value={query} onChange={(e) => search(e.target.value)} />
         </label>
       )}
       <div className="menu-list">
-        {!matches.length && (
+        {!!query && !matches.length && (
           <p role="status">{t('No matching shelves.', 'لا توجد رفوف مطابقة.')}</p>
         )}
         {matches.map((name) => (
           <button
             key={name}
             type="button"
-            aria-pressed={value !== undefined && shelfKey(value) === shelfKey(name)}
-            onClick={() => choose(name)}
+            aria-pressed={merge ? undefined : checked(name)}
+            onClick={() => (merge ? choose?.(name) : toggle(name))}
           >
             <bdi>{name || t('No shelf')}</bdi>
-            {value !== undefined && shelfKey(value) === shelfKey(name) && <Check size={18} />}
+            {!merge &&
+              (checked(name) === true ? (
+                <Check size={18} />
+              ) : checked(name) === 'mixed' ? (
+                '−'
+              ) : null)}
           </button>
         ))}
         {!merge && (
@@ -138,10 +189,11 @@ export function ShelfList({
   create: () => void
 }) {
   const counts = new Map<string, number>()
-  for (const book of books) {
-    const key = shelfKey(book.shelf)
-    counts.set(key, (counts.get(key) || 0) + 1)
-  }
+  for (const book of books)
+    for (const name of memberships(book)) {
+      const key = shelfKey(name)
+      counts.set(key, (counts.get(key) || 0) + 1)
+    }
   return (
     <div className="shelf-list">
       <button className="shelf-link" onClick={create}>

@@ -263,6 +263,9 @@ export function Settings({
   close,
   inspect,
   backup,
+  sources,
+  syncMessage,
+  trash,
   sync,
   guide
 }: {
@@ -272,6 +275,9 @@ export function Settings({
   p: Preferences
   close: () => void
   inspect: () => Promise<{ books: number; recovery: number; count: number }>
+  sources: React.ReactNode
+  syncMessage: string
+  trash: () => void
   backup: () => void
   sync?: () => void
   guide: () => void
@@ -304,6 +310,7 @@ export function Settings({
         </button>
         <h1>{t('Settings')}</h1>
       </header>
+      <h2 className="settings-section">{t('Reading', 'القراءة')}</h2>
       <Group expanded icon={<Palette />} title={t('Appearance', 'المظهر')}>
         <div className="mode-picker">
           {(
@@ -356,29 +363,6 @@ export function Settings({
           choose={(language) => change({ language })}
         />
       </Group>
-      <Group icon={<House />} title={t('Home screen', 'الشاشة الرئيسية')}>
-        {home.map(([key, label]) => (
-          <Toggle key={key} label={label} value={p[key]} update={(v) => change({ [key]: v })} />
-        ))}
-        {p.shelf && (
-          <ChoiceRow
-            label={t('Home collection', 'مجموعة الرئيسية')}
-            value={p.homeCollection}
-            options={[
-              ...homeOptions.map((key): [string, string] => [
-                key,
-                key === 'All' ? t('Recent') : t(key)
-              ]),
-              ...shelves.map((name): [string, string] => ['shelf:' + name, name])
-            ]}
-            choose={(homeCollection) => change({ homeCollection })}
-          />
-        )}
-        <button className="pref-line" onClick={guide}>
-          {t('Show getting started guide', 'عرض دليل البداية')}
-          <ChevronRight />
-        </button>
-      </Group>
       <Group icon={<Type />} title={t('Reader font', 'خط القراءة')}>
         <label className="pref-line">
           {t('Import font', 'استيراد خط')}
@@ -422,7 +406,100 @@ export function Settings({
       <Group icon={<BookOpen />} title={t('Dictionaries', 'القواميس')}>
         <Dictionaries />
       </Group>
-      <Reminders p={p} />
+      <h2 className="settings-section">{t('Library', 'المكتبة')}</h2>
+      <Group icon={<House />} title={t('Home screen', 'الشاشة الرئيسية')}>
+        {home.map(([key, label]) => (
+          <Toggle key={key} label={label} value={p[key]} update={(v) => change({ [key]: v })} />
+        ))}
+        {p.shelf && (
+          <ChoiceRow
+            label={t('Home collection', 'مجموعة الرئيسية')}
+            value={p.homeCollection}
+            options={[
+              ...homeOptions.map((key): [string, string] => [
+                key,
+                key === 'All' ? t('Recent') : t(key)
+              ]),
+              ...shelves.map((name): [string, string] => ['shelf:' + name, name])
+            ]}
+            choose={(homeCollection) => change({ homeCollection })}
+          />
+        )}
+        <button className="pref-line" onClick={guide}>
+          {t('Show getting started guide', 'عرض دليل البداية')}
+          <ChevronRight />
+        </button>
+      </Group>
+      {sources && (
+        <Group icon={<BookOpen />} title={t('Book sources', 'مصادر الكتب')}>
+          {sources}
+        </Group>
+      )}
+      <h2 className="settings-section">{t('Data', 'البيانات')}</h2>
+      {sync && (
+        <button className="pref-line sync-entry" onClick={sync}>
+          <HardDrive /> {t('Google Drive sync', 'مزامنة Google Drive')}{' '}
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+      {sync && syncMessage && (
+        <p className="sync-feedback" role="status">
+          {syncMessage}
+        </p>
+      )}
+      <button className="pref-line sync-entry" onClick={backup}>
+        <HardDrive />
+        {t('Backup and restore', 'النسخ والاستعادة')}
+        <ChevronRight />
+      </button>
+      <button className="pref-line sync-entry" onClick={trash}>
+        <HardDrive />
+        {t('Trash', 'المهملات')}
+        <ChevronRight />
+      </button>
+      <Group icon={<HardDrive />} title={t('Storage', 'التخزين')}>
+        {usage && (
+          <>
+            <div className="pref-line">
+              {t('Imported books', 'الكتب المستوردة')} ({usage.count})<bdi>{mb(usage.books)}</bdi>
+            </div>
+            <div className="pref-line">
+              {t('Recovery copy', 'نسخة الاستعادة')}
+              <bdi>{mb(usage.recovery)}</bdi>
+            </div>
+          </>
+        )}
+        <button
+          className="pref-line"
+          onClick={async () => {
+            if (
+              !confirm(
+                t(
+                  'Clear reading time history? Books, notes and progress will stay.',
+                  'مسح سجل وقت القراءة؟ ستبقى الكتب والملاحظات ومواضع القراءة.'
+                )
+              )
+            )
+              return
+            deviceData
+              .keys()
+              .filter((key) => key.startsWith('seconds/') || key.startsWith('session/'))
+              .forEach((key) => deviceData.removeItem(key))
+            notify(t('Reading history cleared.', 'تم مسح سجل وقت القراءة.'))
+          }}
+        >
+          {t('Clear reading time history', 'مسح سجل وقت القراءة')}
+        </button>
+        <p role="status">
+          {message ||
+            t(
+              'Manage books from Library → Edit book. Removing the app also removes its local recovery copy.',
+              'يمكنك إدارة الكتب من المكتبة عبر تعديل الكتاب. حذف التطبيق يزيل أيضًا نسخة الاستعادة المحلية.'
+            )}
+        </p>
+      </Group>
+      <h2 className="settings-section">{t('General', 'عام')}</h2>
+      <Reminders p={p} />{' '}
       <Group icon={<Shield />} title={t('Privacy', 'الخصوصية')}>
         <Toggle
           label={t('Track reading time', 'تسجيل مدة القراءة')}
@@ -451,60 +528,9 @@ export function Settings({
         )}
         <p>
           {t(
-            'Open Library receives searches and ISBNs. Covers load from Open Library and Internet Archive. Free classics uses Wikisource. Define works offline after downloading the dictionary from GitHub. Only an explicit Wiktionary search sends the word online.',
-            'تستقبل المكتبة المفتوحة البحث والرقم الدولي. تأتي الأغلفة من المكتبة المفتوحة وأرشيف الإنترنت والكتب المجانية من ويكي مصدر. يعمل القاموس محليًا بعد تنزيله من GitHub. لا تُرسل الكلمة إلا عند اختيار البحث في ويكاموس.'
+            'Open Library receives searches and ISBNs. Covers load from Open Library and Internet Archive. Define works offline after downloading the dictionary from GitHub. Only an explicit Wiktionary search sends the word online.',
+            'تستقبل المكتبة المفتوحة البحث والرقم الدولي. تأتي الأغلفة من المكتبة المفتوحة وأرشيف الإنترنت . يعمل القاموس محليًا بعد تنزيله من GitHub. لا تُرسل الكلمة إلا عند اختيار البحث في ويكاموس.'
           )}
-        </p>
-      </Group>
-      {sync && (
-        <button className="pref-line sync-entry" onClick={sync}>
-          <HardDrive /> {t('Google Drive sync', 'مزامنة Google Drive')}{' '}
-          <span aria-hidden="true">›</span>
-        </button>
-      )}
-      <Group icon={<HardDrive />} title={t('Storage', 'التخزين')}>
-        {usage && (
-          <>
-            <div className="pref-line">
-              {t('Imported EPUBs', 'الكتب المستوردة')} ({usage.count})<bdi>{mb(usage.books)}</bdi>
-            </div>
-            <div className="pref-line">
-              {t('Recovery copy', 'نسخة الاستعادة')}
-              <bdi>{mb(usage.recovery)}</bdi>
-            </div>
-          </>
-        )}
-        <button className="pref-line" onClick={backup}>
-          {t('Backup and restore', 'النسخ والاستعادة')}
-          <ChevronRight />
-        </button>
-        <button
-          className="pref-line"
-          onClick={async () => {
-            if (
-              !confirm(
-                t(
-                  'Clear reading time history? Books, notes and progress will stay.',
-                  'مسح سجل وقت القراءة؟ ستبقى الكتب والملاحظات ومواضع القراءة.'
-                )
-              )
-            )
-              return
-            deviceData
-              .keys()
-              .filter((key) => key.startsWith('seconds/') || key.startsWith('session/'))
-              .forEach((key) => deviceData.removeItem(key))
-            notify(t('Reading history cleared.', 'تم مسح سجل وقت القراءة.'))
-          }}
-        >
-          {t('Clear reading time history', 'مسح سجل وقت القراءة')}
-        </button>
-        <p role="status">
-          {message ||
-            t(
-              'Manage books from Library → Edit book. Removing the app also removes its local recovery copy.',
-              'يمكنك إدارة الكتب من المكتبة عبر تعديل الكتاب. حذف التطبيق يزيل أيضًا نسخة الاستعادة المحلية.'
-            )}
         </p>
       </Group>
       {native && (

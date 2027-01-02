@@ -41,6 +41,14 @@ public class DriveAccess extends Plugin {
     @PluginMethod public void authorize(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             if (pending != null) { call.reject("Busy"); return; }
+            if (call.getBoolean("wifiOnly", false)) {
+                android.net.ConnectivityManager manager = getContext().getSystemService(android.net.ConnectivityManager.class);
+                android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
+                if (caps == null || !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                    call.reject("wifi");
+                    return;
+                }
+            }
             pending = call;
             AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(
                 Collections.singletonList(new Scope("https://www.googleapis.com/auth/drive.appdata"))).build();

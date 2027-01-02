@@ -25,7 +25,7 @@ try {
   await tap('Settings')
   const expand = (name) => page.locator('summary').filter({ hasText: name }).click()
   await expand('Storage')
-  await page.getByText(/Imported EPUBs/).waitFor()
+  await page.getByText(/Imported books/).waitFor()
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.waitForSelector('html[data-mode=dark]')
   await tap('Dark theme')

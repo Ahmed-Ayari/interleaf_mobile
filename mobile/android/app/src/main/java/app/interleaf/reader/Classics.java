@@ -28,10 +28,7 @@ public class Classics extends Plugin {
     }
 
     static URL source(String page, String link) throws IOException {
-        if (link.isEmpty()) {
-            if (!page.matches("[A-Za-z0-9_()']{1,90}")) throw new IOException();
-            return new URL("https://ws-export.wmcloud.org/?lang=en&page=" + page + "&format=epub");
-        }
+        if (link.isEmpty()) throw new IOException();
         if (!page.isEmpty() || link.length() > 4096) throw new IOException();
         URI uri;
         try { uri = URI.create(link); }

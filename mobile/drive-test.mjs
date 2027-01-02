@@ -55,9 +55,8 @@ async function device(seed) {
     await p.locator('footer').waitFor()
     await tap('Back to library')
   }
-  await tap('Library actions')
-  await tap('Backup')
-  await p.locator('.drive-sync summary').click()
+  await tap('Settings')
+  await tap('Google Drive sync')
   const status = () => p.locator('.drive-sync [role=status]').innerText()
   async function sync() {
     await tap('Sync now')
@@ -95,9 +94,8 @@ async function device(seed) {
     if (fraction !== undefined) {
       await p.reload()
       await tap('Library')
-      await tap('Library actions')
-      await tap('Backup')
-      await p.locator('.drive-sync summary').click()
+      await tap('Settings')
+      await tap('Google Drive sync')
     }
     return current
   }
@@ -149,7 +147,7 @@ try {
   assert.match(await b.sync(), /Synced/)
   assert.equal(await b.position(), 0.6)
   console.log('PASS restart, deliberate rereading, conflicting progress, cancel and retry')
-  await b.p.getByRole('switch', { name: 'Automatic sync' }).check()
+  await b.p.getByRole('switch', { name: 'Automatic sync', exact: true }).check()
   const beforeAuto = serial
   await b.p.reload()
   await b.tap('Library')
@@ -164,7 +162,7 @@ try {
   assert.equal(serial, beforeAuto + 2, 'retry on reconnect')
   await b.tap('Settings')
   await b.tap('Google Drive sync')
-  await b.p.getByRole('switch', { name: 'Automatic sync' }).uncheck()
+  await b.p.getByRole('switch', { name: 'Automatic sync', exact: true }).uncheck()
   console.log('PASS opt-in auto sync runs once on restart and can be disabled from Settings')
   offline = true
   assert.match(await b.sync(), /failed/)

@@ -6,7 +6,7 @@ import { deviceData } from './deviceData'
 import { t } from './preferences'
 
 const access = registerPlugin<{
-  authorize(options: { silent: boolean }): Promise<{ token: string }>
+  authorize(options: { silent: boolean; wifiOnly: boolean }): Promise<{ token: string }>
 }>(
   'DriveAccess',
   import.meta.env.MODE === 'test'
@@ -36,9 +36,12 @@ export function reconcile(
   return choose(local, remote)
 }
 async function connect(silent = false) {
-  const { token } = await access.authorize({ silent }).catch(() => {
-    throw Error('auth')
-  })
+  const { token } = await access
+    .authorize({ silent, wifiOnly: silent && deviceData.getItem('drive-wifi') === '1' })
+    .catch((e) => {
+      if (e.message === 'wifi') throw e
+      throw Error('auth')
+    })
   async function request(route: string, method = 'GET', body?: Blob) {
     const result = await fetch(host + route, {
       method,

@@ -11,6 +11,28 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class ReaderSurface extends Plugin {
     private Drawable previous;
     private boolean active;
+    @PluginMethod public void theme(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            android.view.Window window = getActivity().getWindow();
+            boolean dark = call.getBoolean("dark", false);
+            int color = dark ? android.graphics.Color.BLACK : android.graphics.Color.rgb(248,248,248);
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+            }
+            if (android.os.Build.VERSION.SDK_INT < 35) {
+                window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+                window.setNavigationBarColor(android.os.Build.VERSION.SDK_INT < 26 ? android.graphics.Color.BLACK : color);
+            }
+            View decor = window.getDecorView();
+            if (active) previous = new android.graphics.drawable.ColorDrawable(color);
+            else decor.setBackgroundColor(color);
+            androidx.core.view.WindowInsetsControllerCompat controller = androidx.core.view.WindowCompat.getInsetsController(window, decor);
+            controller.setAppearanceLightStatusBars(!dark);
+            controller.setAppearanceLightNavigationBars(!dark);
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void longPress(PluginCall call) {

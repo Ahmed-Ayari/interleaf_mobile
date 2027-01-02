@@ -26,7 +26,7 @@ try {
   const feed = (content) =>
     '<feed xmlns="http://www.w3.org/2005/Atom"><title>Example feed</title>' + content + '</feed>'
   const entry =
-    '<entry><title>Pride and Prejudice</title><link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1342.opds"/></entry>'
+    '<entry><title>Pride and Prejudice</title><content type="text">Jane Austen</content><link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1342.opds"/></entry>'
   const book = feed(
     '<entry><title>Example book</title><link type="application/epub+zip" rel="http://opds-spec.org/acquisition/open-access" href="1342.epub.noimages"/></entry>'
   )
@@ -92,9 +92,8 @@ try {
     await p.evaluate(() => {
       window.Capacitor.isNativePlatform = () => true
     })
-    await tap('Library')
-    await tap('Add')
-    await tap('More sources')
+    await tap('Settings')
+    await p.getByText('Book sources').tap()
   }
   await p.goto(server.resolvedUrls.local[0])
   await sources()
@@ -105,24 +104,49 @@ try {
   await p.getByRole('alert').waitFor()
   await input.fill('https://example.org/catalog')
   await tap('Connect')
-  await p.getByText('Next page', { exact: true }).waitFor()
-  assert.equal(await p.getByText('Unsafe').count(), 0)
-  await tap('Next page')
-  await p.getByText('Example book').waitFor()
+  await p.getByText('Example feed', { exact: true }).first().waitFor()
   await tap('Back')
-  await p.getByText('Next page', { exact: true }).waitFor()
+  await tap('Discover')
+  await tap('Downloads')
+  await p.locator('.source-choice select').selectOption('https://example.org/catalog')
+  await tap('Load more')
+  await p.getByText('Example book').waitFor()
+  assert.equal(await p.getByText('Unsafe').count(), 0)
   await p.reload()
   await sources()
   p.once('dialog', (d) => d.accept())
   await tap('Remove catalog Example feed')
-  await tap('Project Gutenberg')
+  await tap('Back')
+  await tap('Discover')
+  await p.route('https://openlibrary.org/**', (route) =>
+    route.fulfill({
+      json: {
+        docs: [
+          { key: 'a', title: 'Pride and Prejudice', author_name: ['Jane Austen'] },
+          { key: 'b', title: 'Pride and Prejudice', author_name: ['Different author'] }
+        ]
+      }
+    })
+  )
+  await p.getByLabel('Catalogue search').fill('Pride')
+  await tap('Search')
+  await p.locator('.inspect').first().tap()
+  await tap('Check Project Gutenberg')
+  await p.getByText(/Matching title and author/).waitFor()
+  assert.equal(await p.evaluate(() => window.downloads.length), 0)
+  await tap('Close')
+  await p.locator('.inspect').last().tap()
+  await tap('Check Project Gutenberg')
+  await p.getByText(/No unambiguous/).waitFor()
+  await tap('Close')
+  await tap('Downloads')
   await p.getByLabel('Search Gutenberg').fill('austen')
   await tap('Search')
   await p.getByRole('button', { name: 'Back', exact: true }).waitFor()
   await p.screenshot({ path: '.cache/catalog-search.png' })
   assert(
     await p
-      .locator('dialog')
+      .locator('.catalog-browser')
       .last()
       .evaluate((el) => el.scrollWidth <= el.clientWidth)
   )

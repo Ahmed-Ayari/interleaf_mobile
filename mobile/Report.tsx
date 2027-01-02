@@ -15,6 +15,7 @@ const duration = (s: number) =>
       ' ' +
       t('min', 'د')
 export function BookStats({ book }: { book: Book }) {
+  const [limit, expand] = useState(5)
   const logs = sessions(book.id)
   if (!logs.length && !book.finishedAt) return null
   const time = logs.reduce((sum, x) => sum + x.elapsed, 0)
@@ -25,33 +26,47 @@ export function BookStats({ book }: { book: Book }) {
       <summary>{t('Reading statistics', 'إحصاءات القراءة')}</summary>
       {!!logs.length && (
         <>
-          <p>
-            {t('First tracked', 'أول قراءة مسجلة')} ·{' '}
-            {date(Math.min(...logs.map((l) => l.started)))}
-          </p>
-          <p>
-            {t('Reading time', 'وقت القراءة')} · {duration(time)}
-          </p>
-          <p>
-            {t('Sessions', 'الجلسات')} · {logs.length} · {t('Average', 'المتوسط')}{' '}
-            {duration(time / logs.length)}
-          </p>
+          <div className="stat-pairs">
+            <div>
+              <strong>{duration(time)}</strong>
+              {t('Reading time', 'وقت القراءة')}
+            </div>
+            <div>
+              <strong>{logs.length}</strong>
+              {t('Sessions', 'الجلسات')}
+            </div>
+            <div>
+              <strong>{duration(time / logs.length)}</strong>
+              {t('Average session', 'متوسط الجلسة')}
+            </div>
+            {book.status !== 'Finished' && fraction > 0.01 && fraction < 1 && time >= 60 ? (
+              <div>
+                <strong>{duration((time * (1 - fraction)) / fraction)}</strong>
+                {t('Estimated time left', 'الوقت المتبقي التقريبي')}
+              </div>
+            ) : (
+              <div>
+                <strong>{date(logs.reduce((n, l) => Math.min(n, l.started), Infinity))}</strong>
+                {t('First tracked', 'أول قراءة مسجلة')}
+              </div>
+            )}
+          </div>
           <details>
             <summary>{t('Session history', 'سجل الجلسات')}</summary>
             {[...logs]
               .sort((a, b) => b.started - a.started)
+              .slice(0, limit)
               .map((l, i) => (
                 <p key={i}>
                   {new Date(l.started).toLocaleString(prefs().language)} · {duration(l.elapsed)}
                 </p>
               ))}
+            {logs.length > limit && (
+              <button className="collect" onClick={() => expand(logs.length)}>
+                {t('View all', 'عرض الكل')}
+              </button>
+            )}
           </details>
-          {book.status !== 'Finished' && fraction > 0.01 && fraction < 1 && time >= 60 && (
-            <p>
-              {t('Estimated time left', 'الوقت المتبقي التقريبي')} ·{' '}
-              {duration((time * (1 - fraction)) / fraction)}
-            </p>
-          )}
         </>
       )}
       {book.finishedAt && (
@@ -185,101 +200,120 @@ export function Report({ close, goal, books }: { close: () => void; goal: number
           {t('Reading time tracking is off in Settings.', 'تتبع وقت القراءة معطّل في الإعدادات.')}
         </p>
       )}
-      <div className="period-tabs">
-        {[
-          ['Week', t('Week', 'أسبوع')],
-          ['Month', t('Month', 'شهر')],
-          ['Year', t('Year', 'سنة')]
-        ].map(([key, text]) => (
-          <button key={key} aria-pressed={key === period} onClick={() => periodTo(key)}>
-            {text}
-          </button>
-        ))}
-      </div>
-      <div className="month-nav">
-        <button aria-label={previousLabel} onClick={() => pick(previous)}>
-          <ChevronLeft />
-        </button>
-        <strong>{title}</strong>
-        <button disabled={end > today} aria-label={nextLabel} onClick={() => pick(end)}>
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="report-summary">
-        <strong>{duration(total)}</strong>
-        <span>
-          {active} {active === 1 ? t('active day', 'يوم قراءة') : t('active days', 'أيام قراءة')}
-        </span>
-      </div>
-      {weekly || yearly ? (
-        <div className="reading-bars">
-          {chart.map((value, i) => (
-            <div key={i}>
-              <small>{barLabel(i)}</small>
-              <progress value={value} max={peak || 1} />
-              <span>{duration(value)}</span>
-            </div>
+      <div className="report-page">
+        <div className="period-tabs">
+          {[
+            ['Week', t('Week', 'أسبوع')],
+            ['Month', t('Month', 'شهر')],
+            ['Year', t('Year', 'سنة')]
+          ].map(([key, text]) => (
+            <button key={key} aria-pressed={key === period} onClick={() => periodTo(key)}>
+              {text}
+            </button>
           ))}
         </div>
-      ) : (
-        <>
-          <div className="calendar">
-            {days.slice(0, 7).map((_, i) => (
-              <small key={i}>
-                {new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}
-              </small>
-            ))}
-            {days.map((d, i) => (
-              <button
-                key={i}
-                style={i === 0 ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 } : undefined}
-                disabled={d > today}
-                aria-pressed={date.getDate() === i + 1}
-                aria-label={d.toLocaleDateString(lang) + ' · ' + duration(seconds(d))}
-                data-level={seconds(d) >= goal * 60 ? 'goal' : seconds(d) > 0 ? 'read' : 'none'}
-                onClick={() => pick(d)}
-              >
-                {i + 1}
-              </button>
+        <div className="month-nav">
+          <button aria-label={previousLabel} onClick={() => pick(previous)}>
+            <ChevronLeft />
+          </button>
+          <strong>{title}</strong>
+          <button disabled={end > today} aria-label={nextLabel} onClick={() => pick(end)}>
+            <ChevronRight />
+          </button>
+        </div>
+        <div className="stat-total">
+          <strong>{duration(total)}</strong>
+          {t('Total reading time', 'إجمالي وقت القراءة')}
+        </div>
+        <div className="stat-pairs">
+          <div>
+            <strong>{active}</strong>
+            {t('Active days', 'أيام القراءة')}
+          </div>
+          <div>
+            <strong>{duration(total / values.length)}</strong>
+            {t('Daily average', 'المتوسط اليومي')}
+          </div>
+        </div>
+        <h3>{t('Reading activity', 'نشاط القراءة')}</h3>
+        {weekly || yearly ? (
+          <div className="reading-bars">
+            {chart.map((value, i) => (
+              <div key={i}>
+                <small>{barLabel(i)}</small>
+                <progress value={value} max={peak || 1} />
+                <span>{duration(value)}</span>
+              </div>
             ))}
           </div>
+        ) : (
+          <>
+            <div className="calendar">
+              {days.slice(0, 7).map((_, i) => (
+                <small key={i}>
+                  {new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}
+                </small>
+              ))}
+              {days.map((d, i) => (
+                <button
+                  key={i}
+                  style={i === 0 ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 } : undefined}
+                  disabled={d > today}
+                  aria-pressed={date.getDate() === i + 1}
+                  aria-label={d.toLocaleDateString(lang) + ' · ' + duration(seconds(d))}
+                  data-level={seconds(d) >= goal * 60 ? 'goal' : seconds(d) > 0 ? 'read' : 'none'}
+                  onClick={() => pick(d)}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+            <p>
+              {date.toLocaleDateString(lang, { day: 'numeric', month: 'long' })} ·{' '}
+              {duration(seconds(date))}
+            </p>
+            <p>
+              {t(
+                'Filled days meet your current daily goal.',
+                'الأيام الملوّنة بالكامل تحقق هدفك اليومي الحالي.'
+              )}
+            </p>
+          </>
+        )}
+        <div className="stat-pairs">
+          <div>
+            <strong>{finished(start, end)}</strong>
+            {t('Books finished', 'كتب مكتملة')}
+          </div>
+          <div>
+            <strong>{daysText(streak)}</strong>
+            {t('Current streak', 'السلسلة الحالية')}
+          </div>
+        </div>
+        <details>
+          <summary>{t('More statistics', 'إحصاءات إضافية')}</summary>
           <p>
-            {date.toLocaleDateString(lang, { day: 'numeric', month: 'long' })} ·{' '}
-            {duration(seconds(date))}
+            {previousLabel} · {duration(prior)}{' '}
+            {end > today ? t('(same period)', '(نفس المدة)') : ''}
           </p>
+          {weekly && (
+            <p>
+              {t('Consistency', 'الانتظام')} · {Math.round((100 * active) / values.length)}%
+            </p>
+          )}
+          {yearly && peak > 0 && (
+            <p>
+              {t('Top month', 'أفضل شهر')} · {barLabel(chart.indexOf(peak))}
+            </p>
+          )}
           <p>
-            {t(
-              'Filled days meet your current daily goal.',
-              'الأيام الملوّنة بالكامل تحقق هدفك اليومي الحالي.'
-            )}
+            {t('Longest streak in period', 'أطول سلسلة في الفترة')} · {daysText(best)}
           </p>
-        </>
-      )}
-      <p>
-        {t('Daily average', 'المتوسط اليومي')} · {duration(total / values.length)} ·{' '}
-        {t('Books finished', 'كتب مكتملة')} {finished(start, end)}
-      </p>
-      <p>
-        {previousLabel} · {duration(prior)} {end > today ? t('(same period)', '(نفس المدة)') : ''}
-      </p>
-      {weekly && (
-        <p>
-          {t('Consistency', 'الانتظام')} · {Math.round((100 * active) / values.length)}%
-        </p>
-      )}
-      {yearly && peak > 0 && (
-        <p>
-          {t('Top month', 'أفضل شهر')} · {barLabel(chart.indexOf(peak))}
-        </p>
-      )}
-      <p>
-        {t('Longest streak in period', 'أطول سلسلة في الفترة')} · {daysText(best)}
-      </p>
-      <p>
-        {t('Current streak', 'السلسلة الحالية')} · {daysText(streak)}
-      </p>
-      {yearly && (
-        <>
+        </details>
+        <details>
+          <summary>
+            {t('Reading goals', 'أهداف القراءة')} · {year}
+          </summary>
           <label className="annual">
             {t('Book goal', 'هدف الكتب')} ·{' '}
             {finished(new Date(year, 0, 1), new Date(year + 1, 0, 1))}
@@ -305,10 +339,6 @@ export function Report({ close, goal, books }: { close: () => void; goal: number
               value={finished(start, end)}
             />
           )}
-        </>
-      )}
-      {!weekly && (
-        <>
           <label className="annual">
             {year} · {t('Yearly goal', 'الهدف السنوي')}
             <select
@@ -335,20 +365,23 @@ export function Report({ close, goal, books }: { close: () => void; goal: number
             <span>{duration(annual)}</span>
             <span>{Math.floor(annual / 36 / target)}%</span>
           </div>
+        </details>
+        <details>
+          <summary>{t('Export', 'تصدير')}</summary>
           <button className="collect" onClick={download}>
             {t('Export monthly totals', 'تصدير المجاميع الشهرية')} · CSV
           </button>
-        </>
-      )}
-      {books.some((b) => b.status === 'Finished' && !b.finishedAt) && (
-        <p>
-          {t(
-            'Books without a completion date are excluded from period totals.',
-            'لا تشمل الإحصاءات الكتب التي ليس لها تاريخ إكمال.'
-          )}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
+        </details>
+        {books.some((b) => b.status === 'Finished' && !b.finishedAt) && (
+          <p>
+            {t(
+              'Books without a completion date are excluded from period totals.',
+              'لا تشمل الإحصاءات الكتب التي ليس لها تاريخ إكمال.'
+            )}
+          </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+      </div>
     </Sheet>
   )
 }

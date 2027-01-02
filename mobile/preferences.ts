@@ -1,8 +1,9 @@
 import { deviceData } from './deviceData'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { registerPlugin, Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { openDB } from 'idb'
 
+const bars = registerPlugin<{ theme(options: { dark: boolean }): Promise<void> }>('ReaderSurface')
 export const defaults = {
   theme: 'System',
   accent: 'Black',
@@ -59,7 +60,9 @@ export function usePreferences() {
       if (Capacitor.isNativePlatform())
         void SystemBars.setStyle({
           style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light
-        }).catch(() => {})
+        })
+          .then(() => bars.theme({ dark }))
+          .catch(() => {})
     }
     apply()
     media.addEventListener('change', apply)

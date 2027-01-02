@@ -3,48 +3,35 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { useRef, useState, useEffect } from 'react'
 import { Download, BookOpen } from 'lucide-react'
-import { Sheet } from './organize'
+import type { Result } from './catalog'
 import { t, prefs } from './preferences'
 import { readEpubFile } from './transfer'
 import type { Book } from './main'
 
-const titles = [
-  ['Pride_and_Prejudice_(1817)', 'Pride and Prejudice', 'Jane Austen', '1817'],
-  ['The_Time_Machine_(Heinemann_text)', 'The Time Machine', 'H. G. Wells', '1895'],
-  ['The_Happy_Prince_and_Other_Tales', 'The Happy Prince and Other Tales', 'Oscar Wilde', '1888'],
-  [
-    "Alice's_Adventures_in_Wonderland_(1866)",
-    'Alice’s Adventures in Wonderland',
-    'Lewis Carroll',
-    '1866'
-  ],
-  ['The_War_of_the_Worlds_(1898)', 'The War of the Worlds', 'H. G. Wells', '1898'],
-  ['The_Yellow_Wall_Paper', 'The Yellow Wall Paper', 'Charlotte Perkins Gilman', '1892']
-]
 type Progress = { bytes: number; size: number }
 const plugin = registerPlugin<{
   catalog(options: { url: string }): Promise<{ xml: string; url: string }>
-  download(
-    options: { page: string } | { url: string; catalog?: boolean }
-  ): Promise<{ path: string }>
+  download(options: { url: string; catalog?: boolean }): Promise<{ path: string }>
   cancel(): Promise<void>
   addListener(name: 'progress', listener: (p: Progress) => void): Promise<PluginListenerHandle>
 }>('Classics')
 
 export function Classics({
-  inline = false,
+  settings = false,
+  match,
   books,
   read,
   importBook
 }: {
-  inline?: boolean
+  settings?: boolean
+  match?: Result
   books: Book[]
   read: (b: Book) => void
   importBook: (file: File, path: string, source?: string) => Promise<boolean | undefined>
 }) {
   const [url, setUrl] = useState('')
   const [invalid, invalidLink] = useState(false)
-  const [visible, show] = useState(false)
+
   const [current, start] = useState('')
   const [failed, fail] = useState('')
   const [progress, update] = useState<Progress>()
@@ -81,18 +68,14 @@ export function Classics({
       if (cancelled.current) return
       const catalog = page.startsWith('https://')
       const direct = page === 'link'
-      path = (
-        await plugin.download(
-          catalog ? { url: page, catalog: true } : direct ? { url: url.trim() } : { page }
-        )
-      ).path
+      path = (await plugin.download(catalog ? { url: page, catalog: true } : { url: url.trim() }))
+        .path
       if (cancelled.current) return
       const file = await readEpubFile({ directory: Directory.Cache, path })
       if (cancelled.current) return
       save(true)
-      if (!(await importBook(file, path, direct || catalog ? undefined : page))) throw Error()
+      if (!(await importBook(file, path, undefined))) throw Error()
       path = ''
-      show(false)
     } catch {
       if (!cancelled.current) fail(page)
     } finally {
@@ -150,6 +133,8 @@ export function Classics({
   const sources = (
     <div className="classics-list">
       <Opds
+        settings={settings}
+        match={match}
         fetchFeed={(url) => plugin.catalog({ url })}
         stop={() => {
           if (pending.current) cancel()
@@ -158,85 +143,44 @@ export function Classics({
         downloading={!!current}
         controls={controls}
       />
-      <details className="classic-row">
-        <summary>{t('Import from URL', 'استيراد من رابط')}</summary>
-        <label className="note-field">
-          {t('EPUB or PDF link', 'رابط EPUB أو PDF')}
-          <input
-            type="url"
-            dir="ltr"
-            maxLength={4096}
-            placeholder="https://…"
-            autoComplete="off"
-            disabled={!!current}
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value)
-              invalidLink(false)
-              fail('')
-            }}
-          />
-        </label>
-        <p>
-          {t(
-            'Direct HTTPS link to an EPUB or PDF, up to 32 MB. No redirects or sign-in.',
-            'رابط HTTPS مباشر لملف EPUB أو PDF حتى 32 ميغابايت، دون إعادة توجيه أو تسجيل دخول.'
-          )}
-        </p>
-        {invalid && (
-          <p role="alert">
+      {settings && (
+        <details className="classic-row">
+          <summary>{t('Import from URL', 'استيراد من رابط')}</summary>
+          <label className="note-field">
+            {t('EPUB or PDF link', 'رابط EPUB أو PDF')}
+            <input
+              type="url"
+              dir="ltr"
+              maxLength={4096}
+              placeholder="https://…"
+              autoComplete="off"
+              disabled={!!current}
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value)
+                invalidLink(false)
+                fail('')
+              }}
+            />
+          </label>
+          <p>
             {t(
-              'Enter a direct HTTPS link without login details or a fragment.',
-              'أدخل رابط HTTPS مباشرًا دون بيانات دخول أو جزء بعد علامة #.'
+              'Direct HTTPS link to an EPUB or PDF, up to 32 MB. No redirects or sign-in.',
+              'رابط HTTPS مباشر لملف EPUB أو PDF حتى 32 ميغابايت، دون إعادة توجيه أو تسجيل دخول.'
             )}
           </p>
-        )}
-        {controls('link', 'EPUB')}
-      </details>
-      <details>
-        <summary>{t('Free classics', 'كلاسيكيات مجانية')}</summary>
-        <p>
-          {t(
-            'English editions from Wikisource. These works are public domain in the US. Check your local copyright rules before downloading.',
-            'نسخ إنجليزية من ويكي مصدر ضمن الملكية العامة في الولايات المتحدة. تحقق من القوانين المحلية قبل التنزيل.'
+          {invalid && (
+            <p role="alert">
+              {t(
+                'Enter a direct HTTPS link without login details or a fragment.',
+                'أدخل رابط HTTPS مباشرًا دون بيانات دخول أو جزء بعد علامة #.'
+              )}
+            </p>
           )}
-        </p>
-        {titles.map(([page, title, author, year]) => {
-          const book = books.find((b) => b.wikisource === page && !b.manual)
-          return (
-            <div className="classic-row" key={page}>
-              <strong dir="auto">{title}</strong>
-              <span dir="auto">
-                {author} · {year}
-              </span>
-              {controls(page, title, book)}
-            </div>
-          )
-        })}
-      </details>
+          {controls('link', 'EPUB')}
+        </details>
+      )}
     </div>
   )
-  if (inline) return sources
-  return (
-    <>
-      <button onClick={() => show(true)}>
-        <Download />
-        {t('More sources', 'مصادر أخرى')}
-      </button>
-      {visible && (
-        <Sheet
-          title={t('More sources', 'مصادر أخرى')}
-          close={() => {
-            cancel()
-            setUrl('')
-            invalidLink(false)
-            fail('')
-            show(false)
-          }}
-        >
-          {sources}
-        </Sheet>
-      )}
-    </>
-  )
+  return sources
 }

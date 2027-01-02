@@ -1095,9 +1095,10 @@ function App() {
     [tick, refreshBackup] = useState(0),
     [active, open] = useState<Book>(),
     [query, search] = useState(''),
-    [filter, choose] = useState('All'),
-    [format, setFormat] = useState(''),
-    [hideFinished, setHideFinished] = useState(false),
+    [filter, choose] = useState(() => deviceData.getItem('library-status') || 'All'),
+    [format, setFormat] = useState(() => deviceData.getItem('library-format') || ''),
+    [hidePreference, setHideFinished] = useState(deviceData.getItem('library-hide') === '1'),
+    hideFinished = hidePreference && filter !== 'Finished',
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
   const [replayGuide, replay] = useState(false)
@@ -1105,8 +1106,8 @@ function App() {
   const [editingBook, editor] = useState<boolean | 'scan'>(false),
     [data, manage] = useState(false),
     [notice, report] = useState('')
-  const [shelf, selectShelf] = useState(''),
-    [order, sort] = useState('Recent'),
+  const [shelf, selectShelf] = useState(() => deviceData.getItem('library-shelf') || ''),
+    [order, sort] = useState(() => deviceData.getItem('library-order') || 'Recent'),
     [ready, loaded] = useState(false)
   const [createdShelves, setCreatedShelves] = useState<string[]>(() => {
     try {
@@ -1143,15 +1144,31 @@ function App() {
   const homeShelf = p.homeCollection.startsWith('shelf:') ? p.homeCollection.slice(6) : ''
   const homeFilter = homeShelf ? 'All' : p.homeCollection
   const hideLabel = t('Hide completed books', 'إخفاء الكتب المكتملة')
-  function openCollection(name = '', status = 'All') {
+  useEffect(() => {
+    if (!ready) return
+    for (const [key, value] of Object.entries({
+      status: filter,
+      format,
+      order,
+      shelf,
+      hide: hidePreference ? '1' : '0'
+    })) {
+      if (deviceData.getItem('library-' + key) !== value)
+        deviceData.setItem('library-' + key, value)
+    }
+  }, [ready, filter, format, order, shelf, hidePreference])
+  function resetFilters() {
+    setFormat('')
+    setHideFinished(false)
+    sort('Recent')
+    openCollection('', 'All')
+  }
+  function openCollection(name = '', status = filter) {
     go('Library')
     showShelves(false)
     selectShelf(name)
     choose(status)
-    setFormat('')
-    setHideFinished(false)
     search('')
-    sort('Recent')
     closePanel()
     window.scrollTo(0, 0)
   }
@@ -1173,7 +1190,10 @@ function App() {
     setPanel('move')
   }
   const [cloudFiles, includeFiles] = useState(deviceData.getItem('drive-files') === '1')
+  const [wifi, setWifi] = useState(deviceData.getItem('drive-wifi') === '1')
   const [auto, setAuto] = useState(deviceData.getItem('drive-auto') === '1')
+  const [trashScreen, showTrash] = useState(false),
+    [downloads, setDownloads] = useState(false)
   const [syncScreen, showSync] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [wake, refreshDrive] = useState(0)
@@ -1212,6 +1232,8 @@ function App() {
         deviceData.removeItem('drive-account')
         deviceData.removeItem('drive-last')
         deviceData.removeItem('drive-auto')
+        deviceData.removeItem('drive-wifi')
+        setWifi(false)
         deviceData.removeItem('drive-files')
         setAuto(false)
         includeFiles(false)
@@ -1290,28 +1312,30 @@ function App() {
     } catch (error) {
       const code = error instanceof Error ? error.message : ''
       setCloudMessage(
-        code === 'conflict'
-          ? t(
-              'Changes on both devices. Tap Sync now to choose a copy.',
-              'تغيّرت النسختان. اضغط على مزامنة الآن لاختيار نسخة.'
-            )
-          : code === 'stale'
-            ? t('Changes pending', 'تغييرات معلّقة')
-            : code === 'account'
-              ? t('Different account. Disconnect before switching.', 'افصل الحساب قبل تغييره.')
-              : code === 'auth' || code === '401' || code === '403'
-                ? t(
-                    'Drive access unavailable. Check Google sign-in and app authorization.',
-                    'تحقق من تسجيل الدخول وإذن Google Drive.'
-                  )
-                : code === 'cancel'
-                  ? t('Sync cancelled.', 'تم إلغاء المزامنة.')
-                  : code === 'storage'
-                    ? t('Check device storage.', 'تحقق من مساحة التخزين.')
-                    : t(
-                        'Drive transfer failed. Check your connection and storage, then retry.',
-                        'تعذر النقل. تحقق من الاتصال والتخزين وأعد المحاولة.'
-                      )
+        code === 'wifi'
+          ? t('Waiting for Wi-Fi', 'بانتظار شبكة واي فاي')
+          : code === 'conflict'
+            ? t(
+                'Changes on both devices. Tap Sync now to choose a copy.',
+                'تغيّرت النسختان. اضغط على مزامنة الآن لاختيار نسخة.'
+              )
+            : code === 'stale'
+              ? t('Changes pending', 'تغييرات معلّقة')
+              : code === 'account'
+                ? t('Different account. Disconnect before switching.', 'افصل الحساب قبل تغييره.')
+                : code === 'auth' || code === '401' || code === '403'
+                  ? t(
+                      'Drive access unavailable. Check Google sign-in and app authorization.',
+                      'تحقق من تسجيل الدخول وإذن Google Drive.'
+                    )
+                  : code === 'cancel'
+                    ? t('Sync cancelled.', 'تم إلغاء المزامنة.')
+                    : code === 'storage'
+                      ? t('Check device storage.', 'تحقق من مساحة التخزين.')
+                      : t(
+                          'Drive transfer failed. Check your connection and storage, then retry.',
+                          'تعذر النقل. تحقق من الاتصال والتخزين وأعد المحاولة.'
+                        )
       )
     } finally {
       syncingRef.current = false
@@ -1351,6 +1375,11 @@ function App() {
         dismissDialog(modal)
         return
       }
+      const catalogBack = document.querySelector<HTMLButtonElement>('.catalog-back')
+      if (catalogBack) {
+        catalogBack.click()
+        return
+      }
       if (selection) {
         if (destination) openCollection(destination)
         selectBooks(undefined)
@@ -1363,11 +1392,7 @@ function App() {
       else if (detail) show(undefined)
       else if (tab === 'Catalog') go('Library')
       else if (query) search('')
-      else if (
-        tab === 'Library' &&
-        (shelfView || shelf || format || hideFinished || filter !== 'All')
-      )
-        openCollection()
+      else if (tab === 'Library' && shelfView) showShelves(false)
       else if (tab !== 'Home') go('Home')
       else Android.minimizeApp()
     })
@@ -1399,9 +1424,12 @@ function App() {
         refreshDrive((v) => v + 1)
       }
     }
+    const network = (navigator as Navigator & { connection?: EventTarget }).connection
+    network?.addEventListener('change', resume)
     window.addEventListener('online', resume)
     document.addEventListener('visibilitychange', resume)
     return () => {
+      network?.removeEventListener('change', resume)
       window.removeEventListener('online', resume)
       document.removeEventListener('visibilitychange', resume)
     }
@@ -1601,8 +1629,8 @@ function App() {
     if (
       !confirm(
         t(
-          'Move ' + title + ' to Trash? You can restore it from Backup.',
-          'نقل ' + title + ' إلى المهملات؟ يمكنك الاستعادة من النسخ الاحتياطي.'
+          'Move ' + title + ' to Trash? You can restore it from Settings → Trash.',
+          'نقل ' + title + ' إلى المهملات؟ يمكنك الاستعادة من الإعدادات ← المهملات.'
         )
       )
     )
@@ -1786,9 +1814,9 @@ function App() {
       })
   }, [])
   useEffect(() => {
-    if (shelf && !createdShelves.includes(shelf) && !books.some((b) => onShelf(b, shelf)))
+    if (ready && shelf && !createdShelves.includes(shelf) && !books.some((b) => onShelf(b, shelf)))
       selectShelf('')
-  }, [books, shelf, createdShelves])
+  }, [ready, books, shelf, createdShelves])
   function save(b: Book) {
     if (b.status === 'Finished' || b.finishedAt)
       b = dated(
@@ -1811,7 +1839,7 @@ function App() {
       status: stateOf(b) === 'Finished' ? 'Want to read' : 'Finished'
     })
   }
-  async function add(file: File, staged?: string, target?: Book, wikisource?: string) {
+  async function add(file: File, staged?: string, target?: Book) {
     if (transferring.current || busy || syncPending) return
     transferring.current = true
     wait(true)
@@ -1827,23 +1855,21 @@ function App() {
       if (trash.some((b) => b.id === id)) {
         warn(
           t(
-            'This book is in Trash. Restore it from Backup.',
-            'هذا الكتاب في المهملات. استعده من النسخ الاحتياطي.'
+            'This book is in Trash. Restore it from Settings → Trash.',
+            'هذا الكتاب في المهملات. استعده من الإعدادات ← المهملات.'
           )
         )
         return
       }
       const known = books.find((b) => b.id === id)
       if (known && !target) {
-        if (staged) closePanel()
-        if (wikisource && !known.wikisource) {
-          const updated = { ...known, wikisource }
-          save(updated)
-          open(updated)
-          return
+        if (staged) {
+          closePanel()
+          go('Library')
+          configure(false)
         }
         open(known)
-        return
+        return true
       }
       const meta = pdf ? await (await import('./Pdf')).pdfInfo(file, id) : undefined
       if (!meta) parsed = await makeBook(file)
@@ -1855,7 +1881,7 @@ function App() {
         format: pdf ? 'pdf' : 'epub',
         onDisk: native,
         shelf: tab === 'Library' && !shelfView ? shelf : '',
-        wikisource,
+
         cover,
         title: label(m.title) || file.name.replace(/\.(pdf|epub)$/i, ''),
         author: label(m.author) || 'Unknown author',
@@ -2000,13 +2026,12 @@ function App() {
         tx.done
       ])
       set((old) => [b, ...old])
-      choose('All')
-      setFormat('')
-      setHideFinished(false)
+
       showShelves(false)
       search('')
       const current = { ...b }
       if (native) importedFiles.set(current, file)
+      if (staged) go('Library')
       open(current)
       return true
     } catch {
@@ -2074,6 +2099,32 @@ function App() {
             recovery: (await d.get('files', 'recovery'))?.size || 0
           }
         }}
+        syncMessage={cloudMessage}
+        trash={() => {
+          configure(false)
+          showTrash(true)
+          manage(true)
+        }}
+        sources={
+          Capacitor.isNativePlatform() ? (
+            p.online ? (
+              <Classics
+                settings
+                books={books}
+                read={open}
+                importBook={async (file, path) => {
+                  const ok = await add(file, path)
+                  if (ok) configure(false)
+                  return ok
+                }}
+              />
+            ) : (
+              <p>
+                {t('Online lookups are off in Settings.', 'البحث عبر الإنترنت معطّل في الإعدادات.')}
+              </p>
+            )
+          ) : null
+        }
         sync={
           native || fixtures
             ? () => {
@@ -2514,18 +2565,6 @@ function App() {
               <Compass />
               {t('Search Open Library', 'البحث في المكتبة المفتوحة')}
             </button>
-            <Classics
-              books={books}
-              read={(b) => {
-                closePanel()
-                open(b)
-              }}
-              importBook={async (file, path, page) => {
-                const ok = await add(file, path, undefined, page)
-                if (ok) closePanel()
-                return ok
-              }}
-            />
             <button onClick={() => setPanel('create')}>
               <LibraryBig />
               {t('Create shelf')}
@@ -2535,15 +2574,22 @@ function App() {
       )}
       {data && (
         <Sheet
-          title={syncScreen ? t('Google Drive sync', 'مزامنة Google Drive') : 'Library backup'}
+          title={
+            trashScreen
+              ? t('Trash', 'المهملات')
+              : syncScreen
+                ? t('Google Drive sync', 'مزامنة Google Drive')
+                : 'Library backup'
+          }
           close={() => {
             if (!busy) {
               manage(false)
               showSync(false)
+              showTrash(false)
             }
           }}
         >
-          {!syncScreen && (
+          {!syncScreen && !trashScreen && (
             <>
               <p>
                 {t(
@@ -2573,106 +2619,12 @@ function App() {
               </div>
             </>
           )}
-          {(native || fixtures) && (
-            <details open={syncScreen || undefined} className="drive-sync">
-              <summary hidden={syncScreen}>
-                Google Drive · {t('Optional sync', 'مزامنة اختيارية')}
-              </summary>
-              <p>
-                {t(
-                  'Sync with your private Drive app folder. Includes book details, covers, progress, shelves, notes and reading sessions. No additional encryption. Deletions stay local.',
-                  'زامن مع مجلد التطبيق الخاص في Drive. يشمل التفاصيل والأغلفة والتقدم والرفوف والملاحظات والجلسات دون تشفير إضافي. يبقى الحذف محلياً.'
-                )}
-              </p>
-              <Toggle
-                label={t('Also upload EPUB and PDF files', 'رفع ملفات EPUB وPDF أيضاً')}
-                value={cloudFiles}
-                disabled={syncing}
-                update={(v) => {
-                  includeFiles(v)
-                  deviceData.setItem('drive-files', v ? '1' : '0')
-                  lastSynced.current = undefined
-                }}
-              />
-              {deviceData.getItem('drive-last') && (
-                <>
-                  <Toggle
-                    label={t('Automatic sync', 'مزامنة تلقائية')}
-                    value={auto}
-                    disabled={syncing}
-                    update={(v) => {
-                      setAuto(v)
-                      deviceData.setItem('drive-auto', v ? '1' : '0')
-                      lastSynced.current = undefined
-                    }}
-                  />
-                  <p>
-                    {t(
-                      'Sync on opening the app, after edits and when you close a book. Uses Wi-Fi or mobile data.',
-                      'تتم المزامنة عند فتح التطبيق وبعد التعديل وإغلاق الكتاب عبر الواي فاي أو بيانات الهاتف.'
-                    )}
-                  </p>
-                </>
-              )}
-              <button
-                className="sync-primary"
-                disabled={busy || syncing}
-                onClick={() => driveAction('sync')}
-              >
-                {busy || syncing ? t('Working…') : t('Sync now', 'مزامنة الآن')}
-              </button>
-              {deviceData.getItem('drive-last') && (
-                <p>
-                  {t('Last sync', 'آخر مزامنة')} ·{' '}
-                  {new Date(Number(deviceData.getItem('drive-last'))).toLocaleString(p.language)}
-                </p>
-              )}
-              {cloudMessage && <p role="status">{cloudMessage}</p>}
-              {remote.map((b) => (
-                <button key={b.id} disabled={busy} onClick={() => driveAction(b)}>
-                  {t('Download', 'تنزيل')} · {b.title}
-                </button>
-              ))}
-              {deviceData.getItem('drive-account') && (
-                <>
-                  <button disabled={busy || syncing} onClick={() => driveAction('disconnect')}>
-                    {t('Disconnect', 'قطع الاتصال')}
-                  </button>
-                  <button
-                    disabled={busy || syncing}
-                    className="danger"
-                    onClick={() => driveAction('erase')}
-                  >
-                    {t('Delete cloud data', 'حذف البيانات السحابية')}
-                  </button>
-                </>
-              )}
-            </details>
-          )}
-          {!syncScreen && (
+          {trashScreen && (
             <>
-              <ChoiceRow
-                label={t('Local recovery copy', 'نسخة استعادة محلية')}
-                value={schedule}
-                options={[
-                  ['daily', t('Daily', 'يومي')],
-                  ['weekly', t('Weekly', 'أسبوعي')],
-                  ['off', t('Off', 'متوقف')]
-                ]}
-                choose={(v) => {
-                  deviceData.setItem('backup-frequency', v)
-                  scheduleBackup(v)
-                }}
-              />
-              <p>
-                {t(
-                  'Runs when the library is open. Moving a book to Trash also saves a recovery copy.',
-                  'تُحفظ النسخة عند فتح المكتبة وعند نقل كتاب إلى المهملات.'
-                )}
-              </p>
+              {!trash.length && <p>{t('Trash is empty', 'المهملات فارغة')}</p>}{' '}
               {!!trash.length && (
-                <details>
-                  <summary>
+                <details open>
+                  <summary hidden>
                     {t('Trash', 'المهملات')} ({trash.length})
                   </summary>
                   {trash.map((b) => (
@@ -2710,6 +2662,117 @@ function App() {
                   ))}
                 </details>
               )}
+            </>
+          )}
+          {syncScreen && (
+            <details open={syncScreen || undefined} className="drive-sync">
+              <summary hidden={syncScreen}>
+                Google Drive · {t('Optional sync', 'مزامنة اختيارية')}
+              </summary>
+              <p>
+                {t(
+                  'Sync with your private Drive app folder. Includes book details, covers, progress, shelves, notes and reading sessions. No additional encryption. Deletions stay local.',
+                  'زامن مع مجلد التطبيق الخاص في Drive. يشمل التفاصيل والأغلفة والتقدم والرفوف والملاحظات والجلسات دون تشفير إضافي. يبقى الحذف محلياً.'
+                )}
+              </p>
+              <Toggle
+                label={t('Also upload EPUB and PDF files', 'رفع ملفات EPUB وPDF أيضاً')}
+                value={cloudFiles}
+                disabled={syncing}
+                update={(v) => {
+                  includeFiles(v)
+                  deviceData.setItem('drive-files', v ? '1' : '0')
+                  lastSynced.current = undefined
+                }}
+              />
+              {deviceData.getItem('drive-last') && (
+                <>
+                  <Toggle
+                    label={t('Automatic sync', 'مزامنة تلقائية')}
+                    value={auto}
+                    disabled={syncing}
+                    update={(v) => {
+                      setAuto(v)
+                      deviceData.setItem('drive-auto', v ? '1' : '0')
+                      lastSynced.current = undefined
+                    }}
+                  />
+                  <p>
+                    {t(
+                      'Sync on opening the app, after edits and when you close a book.',
+                      'تتم المزامنة عند فتح التطبيق وبعد التعديل وإغلاق الكتاب.'
+                    )}
+                  </p>
+                </>
+              )}
+              <button
+                className="sync-primary"
+                disabled={busy || syncing}
+                onClick={() => driveAction('sync')}
+              >
+                {busy || syncing ? t('Working…') : t('Sync now', 'مزامنة الآن')}
+              </button>
+              {deviceData.getItem('drive-last') && (
+                <p>
+                  {t('Last sync', 'آخر مزامنة')} ·{' '}
+                  {new Date(Number(deviceData.getItem('drive-last'))).toLocaleString(p.language)}
+                </p>
+              )}
+              {auto && (
+                <Toggle
+                  label={t('Wi-Fi only for automatic sync', 'المزامنة التلقائية عبر واي فاي فقط')}
+                  value={wifi}
+                  disabled={syncing}
+                  update={(v) => {
+                    setWifi(v)
+                    deviceData.setItem('drive-wifi', v ? '1' : '0')
+                    lastSynced.current = undefined
+                  }}
+                />
+              )}
+              {cloudMessage && <p role="status">{cloudMessage}</p>}
+              {remote.map((b) => (
+                <button key={b.id} disabled={busy} onClick={() => driveAction(b)}>
+                  {t('Download', 'تنزيل')} · {b.title}
+                </button>
+              ))}
+              {deviceData.getItem('drive-account') && (
+                <>
+                  <button disabled={busy || syncing} onClick={() => driveAction('disconnect')}>
+                    {t('Disconnect', 'قطع الاتصال')}
+                  </button>
+                  <button
+                    disabled={busy || syncing}
+                    className="danger"
+                    onClick={() => driveAction('erase')}
+                  >
+                    {t('Delete cloud data', 'حذف البيانات السحابية')}
+                  </button>
+                </>
+              )}
+            </details>
+          )}
+          {!syncScreen && !trashScreen && (
+            <>
+              <ChoiceRow
+                label={t('Local recovery copy', 'نسخة استعادة محلية')}
+                value={schedule}
+                options={[
+                  ['daily', t('Daily', 'يومي')],
+                  ['weekly', t('Weekly', 'أسبوعي')],
+                  ['off', t('Off', 'متوقف')]
+                ]}
+                choose={(v) => {
+                  deviceData.setItem('backup-frequency', v)
+                  scheduleBackup(v)
+                }}
+              />
+              <p>
+                {t(
+                  'Runs when the library is open. Moving a book to Trash also saves a recovery copy.',
+                  'تُحفظ النسخة عند فتح المكتبة وعند نقل كتاب إلى المهملات.'
+                )}
+              </p>
               {recovery && (
                 <button
                   disabled={busy}
@@ -2815,24 +2878,30 @@ function App() {
       {tab === 'Discover' ? (
         <div className="discover-page">
           {p.online && Capacitor.isNativePlatform() && (
-            <>
-              <h2>{t('Download books', 'تنزيل الكتب')}</h2>
-              <Classics
-                inline
-                books={books}
-                read={(b) => {
-                  closePanel()
-                  open(b)
-                }}
-                importBook={async (file, path, page) => {
-                  const ok = await add(file, path, undefined, page)
-                  if (ok) closePanel()
-                  return ok
-                }}
-              />
-            </>
+            <div className="discover-tabs">
+              {[t('Explore', 'استكشف'), t('Downloads', 'التنزيلات')].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={downloads === !!i}
+                  onClick={() => setDownloads(!!i)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
-          <Catalog discover read={open} books={books} show={show} add={saveCatalogBook} />
+          {downloads && p.online && Capacitor.isNativePlatform() ? (
+            <Classics books={books} read={open} importBook={(file, path) => add(file, path)} />
+          ) : (
+            <Catalog
+              discover
+              read={open}
+              books={books}
+              show={show}
+              add={saveCatalogBook}
+              importBook={(file, path) => add(file, path)}
+            />
+          )}
         </div>
       ) : tab === 'Catalog' ? (
         <Catalog read={open} books={books} show={show} add={saveCatalogBook} />
@@ -2974,7 +3043,6 @@ function App() {
                             key={f}
                             aria-pressed={f === filter}
                             onClick={() => {
-                              if (f === 'Finished') setHideFinished(false)
                               choose(f)
                               showShelves(false)
                               closePanel()
@@ -3030,7 +3098,7 @@ function App() {
                         }}
                       />
                       <div className="actions">
-                        <button onClick={() => openCollection()}>{t('Reset filters')}</button>
+                        <button onClick={resetFilters}>{t('Reset filters')}</button>
                         <button className="add" onClick={closePanel}>
                           {t('Done')}
                         </button>
@@ -3086,7 +3154,7 @@ function App() {
                                 {t('Add books', 'إضافة كتب')}
                               </button>
                             )}
-                            <button onClick={() => openCollection()}>{t('Reset filters')}</button>
+                            <button onClick={resetFilters}>{t('Reset filters')}</button>
                           </div>
                         )}
                     </>
@@ -3217,11 +3285,7 @@ function App() {
               onClick={() => {
                 go(name)
                 showShelves(false)
-                selectShelf('')
                 search('')
-                choose('All')
-                setFormat('')
-                setHideFinished(false)
                 window.scrollTo(0, 0)
               }}
             >

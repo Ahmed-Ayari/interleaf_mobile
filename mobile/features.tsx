@@ -1,3 +1,4 @@
+import { Classics } from './Classics'
 import { deviceData } from './deviceData'
 import { searchCatalog, isbnKey, metadata, useCatalogCover, type Result } from './catalog'
 import { Sheet, Format } from './organize'
@@ -52,7 +53,7 @@ export function Activity({ books }: { books: Book[] }) {
                 <div key={day(d)}>
                   {d.toLocaleDateString(prefs().language, { weekday: 'short' })}
                   <strong>
-                    {Math.floor(seconds(d) / 60)}
+                    {seconds(d) > 0 && seconds(d) < 60 ? '<1' : Math.floor(seconds(d) / 60)}
                     {t('m', 'د')}
                   </strong>
                 </div>
@@ -250,7 +251,15 @@ function Suggestions({
       live = false
     }
   }, [enabled, field, term, retry])
-  if (!seed) return null
+  if (!seed)
+    return enabled && !related ? (
+      <p>
+        {t(
+          'Add a book with an author or subject to get suggestions.',
+          'أضف كتابًا بمؤلف أو موضوع للحصول على اقتراحات.'
+        )}
+      </p>
+    ) : null
   if (!enabled)
     return (
       <details className="suggest-opt">
@@ -313,6 +322,7 @@ function Suggestions({
   )
 }
 export function Catalog({
+  importBook,
   discover,
   related,
   books,
@@ -320,6 +330,7 @@ export function Catalog({
   read,
   add
 }: {
+  importBook?: (file: File, path: string) => Promise<boolean | undefined>
   discover?: boolean
   related?: Book
   books: Book[]
@@ -487,6 +498,9 @@ export function Catalog({
           {preview && (
             <Preview hit={preview} close={() => inspect(undefined)}>
               {actions(preview, true)}
+              {importBook && (!existing(preview) || existing(preview)?.manual) && (
+                <Classics match={preview} books={books} read={read} importBook={importBook} />
+              )}
               {!existing(preview) && (
                 <small>{t('Saves book details only.', 'يتم حفظ بيانات الكتاب فقط.')}</small>
               )}

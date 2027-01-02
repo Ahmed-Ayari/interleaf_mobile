@@ -18,7 +18,7 @@ that inspired them. Your library stays on your device. No account or desktop app
 
 ## In development for 1.4
 
-The development build has three tabs. Use **Library → Add → Search Open Library** for titles, authors and ISBNs. On Android, **More sources** includes Project Gutenberg search, Wikisource classics, custom OPDS 1 catalogs and direct HTTPS EPUB imports up to 32 MB. Use a direct file link without redirects or sign-in. Select **Attach EPUB** on a saved record to add your own copy and keep the journal.
+Use **Discover → Explore** for Open Library searches and **Discover → Downloads** on Android to browse Project Gutenberg or a connected catalog. **Settings → Book sources** manages OPDS catalogs and direct HTTPS EPUB or PDF imports. Library filters survive restarts until you reset them. Google Drive sync is optional and automatic sync can be limited to Wi-Fi.
 
 Select a word and choose **Define** to look it up in the optional Simple English dictionary. Download or remove the pack under **Settings → Dictionaries**. [Dictionary sources and license](mobile/dictionaries/README.md).
 

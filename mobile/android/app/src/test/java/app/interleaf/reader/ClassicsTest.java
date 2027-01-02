@@ -8,7 +8,6 @@ public class ClassicsTest {
     @Test public void keepsDirectLinksSeparateFromClassics() throws Exception {
         String url = "https://example.org/file.epub?edition=2";
         assertEquals(url, Classics.source("", url).toString());
-        assertEquals("ws-export.wmcloud.org", Classics.source("The_Time_Machine", "").getHost());
         for (String link : new String[]{"", "http://example.org/a", "file:///a.epub",
                 "https://user:pass@example.org/book", "https:///a", "https://example.org/a#top"}) {
             try {

@@ -60,7 +60,7 @@ try {
   await tap('Reading report')
   await check('calendar')
   await tap('Close')
-  assert.equal(await page.locator('.dock button').count(), 3)
+  assert.equal(await page.locator('.dock button').count(), 4)
   for (const name of ['Library', 'Add', 'Search Open Library']) await tap(name)
   await check('Open Library')
   for (const name of ['Journal', 'Library', 'Settings']) {

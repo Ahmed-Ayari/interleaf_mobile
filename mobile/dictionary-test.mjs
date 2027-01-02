@@ -53,6 +53,12 @@ try {
     await tap('Define')
     await p.locator('.dictionary em').first().waitFor()
     assert.equal(await p.locator('dialog strong').first().innerText(), 'road')
+    assert.equal(
+      await p
+        .locator('.dictionary-options [aria-pressed=true]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgba(0, 0, 0, 0)'
+    )
     assert.equal(requests.length, 2)
     assert(requests.every((u) => u.endsWith('/dictionaries/en-v1.gz')))
     assert.equal(

@@ -32,10 +32,12 @@ const plugin = registerPlugin<{
 }>('Classics')
 
 export function Classics({
+  inline = false,
   books,
   read,
   importBook
 }: {
+  inline?: boolean
   books: Book[]
   read: (b: Book) => void
   importBook: (file: File, path: string, source?: string) => Promise<boolean | undefined>
@@ -145,6 +147,76 @@ export function Classics({
       </>
     )
   }
+  const sources = (
+    <div className="classics-list">
+      <Opds
+        fetchFeed={(url) => plugin.catalog({ url })}
+        stop={() => {
+          if (pending.current) cancel()
+          else void plugin.cancel().catch(() => {})
+        }}
+        downloading={!!current}
+        controls={controls}
+      />
+      <details className="classic-row">
+        <summary>{t('Import from URL', 'استيراد من رابط')}</summary>
+        <label className="note-field">
+          {t('EPUB or PDF link', 'رابط EPUB أو PDF')}
+          <input
+            type="url"
+            dir="ltr"
+            maxLength={4096}
+            placeholder="https://…"
+            autoComplete="off"
+            disabled={!!current}
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value)
+              invalidLink(false)
+              fail('')
+            }}
+          />
+        </label>
+        <p>
+          {t(
+            'Direct HTTPS link to an EPUB or PDF, up to 32 MB. No redirects or sign-in.',
+            'رابط HTTPS مباشر لملف EPUB أو PDF حتى 32 ميغابايت، دون إعادة توجيه أو تسجيل دخول.'
+          )}
+        </p>
+        {invalid && (
+          <p role="alert">
+            {t(
+              'Enter a direct HTTPS link without login details or a fragment.',
+              'أدخل رابط HTTPS مباشرًا دون بيانات دخول أو جزء بعد علامة #.'
+            )}
+          </p>
+        )}
+        {controls('link', 'EPUB')}
+      </details>
+      <details>
+        <summary>{t('Free classics', 'كلاسيكيات مجانية')}</summary>
+        <p>
+          {t(
+            'English editions from Wikisource. These works are public domain in the US. Check your local copyright rules before downloading.',
+            'نسخ إنجليزية من ويكي مصدر ضمن الملكية العامة في الولايات المتحدة. تحقق من القوانين المحلية قبل التنزيل.'
+          )}
+        </p>
+        {titles.map(([page, title, author, year]) => {
+          const book = books.find((b) => b.wikisource === page && !b.manual)
+          return (
+            <div className="classic-row" key={page}>
+              <strong dir="auto">{title}</strong>
+              <span dir="auto">
+                {author} · {year}
+              </span>
+              {controls(page, title, book)}
+            </div>
+          )
+        })}
+      </details>
+    </div>
+  )
+  if (inline) return sources
   return (
     <>
       <button onClick={() => show(true)}>
@@ -162,73 +234,7 @@ export function Classics({
             show(false)
           }}
         >
-          <div className="classics-list">
-            <Opds
-              fetchFeed={(url) => plugin.catalog({ url })}
-              stop={() => {
-                if (pending.current) cancel()
-                else void plugin.cancel().catch(() => {})
-              }}
-              downloading={!!current}
-              controls={controls}
-            />
-            <details className="classic-row">
-              <summary>{t('Import from URL', 'استيراد من رابط')}</summary>
-              <label className="note-field">
-                {t('EPUB or PDF link', 'رابط EPUB أو PDF')}
-                <input
-                  type="url"
-                  dir="ltr"
-                  maxLength={4096}
-                  placeholder="https://…"
-                  autoComplete="off"
-                  disabled={!!current}
-                  value={url}
-                  onChange={(e) => {
-                    setUrl(e.target.value)
-                    invalidLink(false)
-                    fail('')
-                  }}
-                />
-              </label>
-              <p>
-                {t(
-                  'Direct HTTPS link to an EPUB or PDF, up to 32 MB. No redirects or sign-in.',
-                  'رابط HTTPS مباشر لملف EPUB أو PDF حتى 32 ميغابايت، دون إعادة توجيه أو تسجيل دخول.'
-                )}
-              </p>
-              {invalid && (
-                <p role="alert">
-                  {t(
-                    'Enter a direct HTTPS link without login details or a fragment.',
-                    'أدخل رابط HTTPS مباشرًا دون بيانات دخول أو جزء بعد علامة #.'
-                  )}
-                </p>
-              )}
-              {controls('link', 'EPUB')}
-            </details>
-            <details>
-              <summary>{t('Free classics', 'كلاسيكيات مجانية')}</summary>
-              <p>
-                {t(
-                  'English editions from Wikisource. These works are public domain in the US. Check your local copyright rules before downloading.',
-                  'نسخ إنجليزية من ويكي مصدر ضمن الملكية العامة في الولايات المتحدة. تحقق من القوانين المحلية قبل التنزيل.'
-                )}
-              </p>
-              {titles.map(([page, title, author, year]) => {
-                const book = books.find((b) => b.wikisource === page && !b.manual)
-                return (
-                  <div className="classic-row" key={page}>
-                    <strong dir="auto">{title}</strong>
-                    <span dir="auto">
-                      {author} · {year}
-                    </span>
-                    {controls(page, title, book)}
-                  </div>
-                )
-              })}
-            </details>
-          </div>
+          {sources}
         </Sheet>
       )}
     </>

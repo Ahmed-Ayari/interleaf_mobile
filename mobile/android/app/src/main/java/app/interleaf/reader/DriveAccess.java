@@ -47,6 +47,7 @@ public class DriveAccess extends Plugin {
             Identity.getAuthorizationClient(getActivity()).authorize(request)
                 .addOnSuccessListener(result -> {
                     if (result.hasResolution()) {
+                        if (call.getBoolean("silent", false)) { fail(); return; }
                         try { prompt.launch(new IntentSenderRequest.Builder(result.getPendingIntent()).build()); }
                         catch (Exception e) { fail(); }
                     } else finish(result);

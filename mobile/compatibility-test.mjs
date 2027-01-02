@@ -53,7 +53,7 @@ try {
       await summary.tap()
     }
     await page.locator('header button').first().tap()
-    for (const i of [1, 2, 0]) {
+    for (const i of [1, 2, 3, 0]) {
       await page.locator('.dock button').nth(i).tap()
       await page
         .locator('.dock button')
@@ -69,6 +69,10 @@ try {
         window.Capacitor.isNativePlatform = () => true
       })
       const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+      await tap('Discover')
+      await page.getByText('Project Gutenberg').waitFor()
+      await page.getByText('Connect OPDS catalog').tap()
+      await check('Discover catalog form')
       await tap('Library')
       await tap('Add')
       await tap('More sources')

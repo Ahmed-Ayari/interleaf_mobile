@@ -10,7 +10,7 @@ Reminders use Android local notifications and require notification permission wh
 
 ## Optional Google Drive sync
 
-Sync runs when you choose **Sync now** in Library → Library actions → Backup → Google Drive. The app requests access to its own Drive app data folder and checks the selected account identifier. It saves the identifier and the last sync time locally. Google handles authorization. Interleaf keeps the access token in memory for the request.
+Choose **Settings → Google Drive sync → Sync now** to connect. Automatic sync is off by default. When enabled, it runs while the app is open after startup, returning to the app, reconnecting, editing the library or closing a book. Transfers can use mobile data. The app remembers your file upload choice. The app requests access to its own Drive app data folder and checks the selected account identifier. It saves the identifier and the last sync time locally. Google handles authorization. Interleaf keeps the access token in memory for the request.
 
 Sync transfers titles, authors, cover images, shelves, notes, highlights, reviews, progress, ratings, reading status and per-book session history. Enable file uploads to include your EPUBs and PDFs. Download files separately on a second device. Data has no additional end-to-end encryption. Only upload files you have permission to store.
 
@@ -20,6 +20,7 @@ Disconnect removes the local account link. You can revoke the permission separat
 
 - Opening an OPDS catalog contacts its server. Gutenberg searches send the entered query to Project Gutenberg. Interleaf stores custom catalog names and addresses locally, separately from library backups. Do not enter private tokens in catalog addresses. Removing a catalog leaves imported books intact.
 - Choosing Download book for a direct link contacts the server you specified. The link is not saved in the book record.
+- Optional book suggestions send one author or subject to Open Library when you open Discover or book details. Ranking happens locally. Suggestions are held in memory for up to one hour. Disable them in Settings → Privacy.
 - Catalog search and ISBN lookup send submitted queries to Open Library. Opening a preview requests the work description from Open Library. Cover requests send cover IDs to Open Library and Internet Archive. Saved thumbnails are cached separately from backups. Define looks up words locally. Downloading the optional English, Arabic or French dictionary contacts GitHub without sending selected words. Only choosing Look up on Wiktionary sends the word to Wiktionary. You can disable online lookups in Settings. External links and third-party services have their own privacy policies.
 - Free classics requests the chosen English edition from Wikisource WS Export. The app stages the EPUB in its private cache and verifies the file before import.
 - Signed GitHub builds check GitHub Releases by default on launch or resume, at most once a day after a successful automatic check on an unmetered connection. Manual checks can use mobile data. GitHub and its download service receive connection information such as your IP address, the app's user agent and the requested file. Update requests do not include your books, journal, reading history or scanned ISBNs.

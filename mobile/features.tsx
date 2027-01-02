@@ -2,7 +2,7 @@ import { deviceData } from './deviceData'
 import { searchCatalog, isbnKey, metadata, useCatalogCover, type Result } from './catalog'
 import { Sheet, Format } from './organize'
 import { Report } from './Report'
-import { t, prefs } from './preferences'
+import { t, prefs, change } from './preferences'
 import { SearchField } from './SearchField'
 import { useRef, useEffect } from 'react'
 import { useState } from 'react'
@@ -182,12 +182,146 @@ function Preview({
   )
 }
 const norm = (v: string) => v.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+const suggestionsCache = new Map<string, { until: number; results: Promise<Result[]> }>()
+function Suggestions({
+  books,
+  related,
+  inspect
+}: {
+  books: Book[]
+  related?: Book
+  inspect: (h: Result) => void
+}) {
+  const [results, set] = useState<Result[]>([])
+  const [failed, fail] = useState(false)
+  const [retry, refresh] = useState(0)
+  const enabled = prefs().recommendations
+  const weight = (b: Book) =>
+    (b.rating || 0) * 2 +
+    Number(!!b.marked) * 3 +
+    Number(b.status === 'Finished') * 2 +
+    Number(!!b.cfi)
+  const candidates = related
+    ? [related]
+    : books
+        .filter(
+          (b) =>
+            b.id.length > 1 &&
+            b.status !== 'Dropped' &&
+            (!b.rating || b.rating >= 3) &&
+            weight(b) > 0
+        )
+        .sort((a, b) => weight(b) - weight(a) || b.time - a.time)
+  const subject = (b: Book) =>
+    b.subjects?.find(
+      (v) =>
+        v.trim() &&
+        v.length <= 70 &&
+        !/^(fiction|books|general|nonfiction|literature)$/i.test(v.trim())
+    )
+  const seed = candidates.find(
+    (b) => subject(b) || (b.author && b.author !== 'Unknown author' && b.author.length <= 80)
+  )
+  const topic = seed && subject(seed)
+  const term = topic || seed?.author
+  const field = topic ? 'subject' : 'author'
+  useEffect(() => {
+    set([])
+    fail(false)
+    if (!enabled || !term) return
+    let live = true
+    const key = field + ':' + norm(term)
+    let entry = suggestionsCache.get(key)
+    if (!entry || entry.until < Date.now()) {
+      if (suggestionsCache.size >= 20)
+        suggestionsCache.delete(suggestionsCache.keys().next().value!)
+      entry = { until: Date.now() + 3600000, results: searchCatalog(term, field) }
+      suggestionsCache.set(key, entry)
+    }
+    entry.results
+      .then((rows) => {
+        if (live) set(rows)
+      })
+      .catch(() => {
+        suggestionsCache.delete(key)
+        if (live) fail(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [enabled, field, term, retry])
+  if (!seed) return null
+  if (!enabled)
+    return (
+      <details className="suggest-opt">
+        <summary>{t('Personalize suggestions', 'تخصيص الاقتراحات')}</summary>
+        <p>
+          {t(
+            'Send one subject or author to Open Library when you visit Discover or book details. Interleaf ranks results on your device. Turn off suggestions in Settings → Privacy.',
+            'إرسال موضوع أو مؤلف إلى Open Library عند فتح الاستكشاف أو تفاصيل الكتاب. تُرتّب النتائج محليًا ويمكن تعطيلها من إعدادات الخصوصية.'
+          )}
+        </p>
+        <button className="add" onClick={() => change({ recommendations: true })}>
+          {t('Enable suggestions', 'تفعيل الاقتراحات')}
+        </button>
+      </details>
+    )
+  if (failed)
+    return (
+      <button className="suggest-retry" onClick={() => refresh(retry + 1)}>
+        {t('Retry book suggestions', 'إعادة محاولة تحميل الاقتراحات')}
+      </button>
+    )
+  const seen = new Set(books.map((b) => norm(b.title)))
+  const topics = new Set((seed.subjects || []).map(norm))
+  const authors = new Set(candidates.map((b) => norm(b.author)))
+  const score = (r: Result) =>
+    r.subjects.filter((v) => topics.has(norm(v))).length +
+    Number(r.author_name?.some((a) => authors.has(norm(a)))) * 3
+  const picks = results
+    .filter((r) => {
+      const title = norm(r.title)
+      if (
+        seen.has(title) ||
+        books.some(
+          (b) => b.catalogWork === r.key || (r.isbn && b.isbn && isbnKey(b.isbn) === r.isbn)
+        )
+      )
+        return false
+      seen.add(title)
+      return true
+    })
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 6)
+  if (!picks.length) return null
+  return (
+    <div className="suggestions">
+      <h2>
+        {related ? t('Similar books', 'كتب مشابهة') : t('Inspired by', 'مستوحاة من') + ' '}{' '}
+        {!related && <bdi>{seed.title}</bdi>}
+      </h2>
+      <div>
+        {picks.map((hit) => (
+          <button key={hit.key} aria-haspopup="dialog" onClick={() => inspect(hit)}>
+            <Thumbnail hit={hit} />
+            <strong dir="auto">{hit.title}</strong>
+            <small dir="auto">{hit.author_name?.join(', ') || t('Unknown author')}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 export function Catalog({
+  discover,
+  related,
   books,
   show,
   read,
   add
 }: {
+  discover?: boolean
+  related?: Book
   books: Book[]
   show: (id: string) => void
   read: (book: Book) => void
@@ -289,58 +423,66 @@ export function Catalog({
   }
   return (
     <>
-      <h2>{t('Explore Open Library')}</h2>
+      {!related && <h2>{t('Explore Open Library')}</h2>}
       {prefs().online ? (
         <>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void search()
-            }}
-          >
-            <SearchField
-              label="Catalogue search"
-              placeholder={t('Title, author or ISBN', 'العنوان أو المؤلف أو الرقم الدولي')}
-              submit="Search"
-              busy={busy}
-              value={query}
-              onChange={(text) => {
-                request.current++
-                type(text)
-                set([])
-                status('')
-                wait(false)
-              }}
-            />
-          </form>
-          <span className="catalogue-hint">
-            {t(
-              'Searches go to Open Library. Covers load from its image servers.',
-              'يُرسل البحث إلى المكتبة المفتوحة وتُحمّل الأغلفة من خوادمها.'
-            )}
-          </span>
-          <p role="status">{t(message)}</p>
-          {hits.length > 0 && (
-            <p className="record-hint">
-              {t(
-                'Adds book details only. Import an EPUB or PDF to read.',
-                'تُضاف بيانات الكتاب فقط. استورد ملف EPUB أو PDF للقراءة.'
+          {!related && (
+            <>
+              {' '}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void search()
+                }}
+              >
+                <SearchField
+                  label="Catalogue search"
+                  placeholder={t('Title, author or ISBN', 'العنوان أو المؤلف أو الرقم الدولي')}
+                  submit="Search"
+                  busy={busy}
+                  value={query}
+                  onChange={(text) => {
+                    request.current++
+                    type(text)
+                    set([])
+                    status('')
+                    wait(false)
+                  }}
+                />
+              </form>
+              <span className="catalogue-hint">
+                {t(
+                  'Searches go to Open Library. Covers load from its image servers.',
+                  'يُرسل البحث إلى المكتبة المفتوحة وتُحمّل الأغلفة من خوادمها.'
+                )}
+              </span>
+              <p role="status">{t(message)}</p>
+              {hits.length > 0 && (
+                <p className="record-hint">
+                  {t(
+                    'Adds book details only. Import an EPUB or PDF to read.',
+                    'تُضاف بيانات الكتاب فقط. استورد ملف EPUB أو PDF للقراءة.'
+                  )}
+                </p>
               )}
-            </p>
-          )}
-          {hits.length > 0 && (
-            <div className="catalog-grid">
-              {hits.map((h) => (
-                <div className="catalogue-result" key={h.key}>
-                  <button className="inspect" onClick={() => inspect(h)} aria-haspopup="dialog">
-                    <Thumbnail hit={h} />
-                    <strong dir="auto">{h.title}</strong>
-                    <span dir="auto">{h.author_name?.join(', ') || t('Unknown author')}</span>
-                  </button>
-                  {actions(h)}
+              {hits.length > 0 && (
+                <div className="catalog-grid">
+                  {hits.map((h) => (
+                    <div className="catalogue-result" key={h.key}>
+                      <button className="inspect" onClick={() => inspect(h)} aria-haspopup="dialog">
+                        <Thumbnail hit={h} />
+                        <strong dir="auto">{h.title}</strong>
+                        <span dir="auto">{h.author_name?.join(', ') || t('Unknown author')}</span>
+                      </button>
+                      {actions(h)}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
+          )}
+          {(discover || related) && !query && (
+            <Suggestions books={books} related={related} inspect={inspect} />
           )}
           {preview && (
             <Preview hit={preview} close={() => inspect(undefined)}>

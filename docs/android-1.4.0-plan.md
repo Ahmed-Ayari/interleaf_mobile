@@ -1,6 +1,6 @@
-# Interleaf 1.4.0 beta 1
+# Interleaf 1.4.0 beta 2
 
-Reading, importing, editing and backing up a library work without sign-in. The beta keeps the stable Android application ID and uses version code 11. Use a higher code for a subsequent release.
+Reading, importing, editing and backing up a library work without sign-in. The beta keeps the stable Android application ID and uses version code 12. Use a higher code for a subsequent release.
 
 ## Reading and organization
 
@@ -12,7 +12,7 @@ Reading, importing, editing and backing up a library work without sign-in. The b
 
 ## Google Drive beta
 
-Choose Sync now on each device. The app requests the drive.appdata scope. A sync copies metadata and session records. Turn on file uploads to copy EPUBs and PDFs. Download individual files from the backup panel on a second device. For metadata-only use, import identical files and sync again. The app verifies file fingerprints and never matches by title. Sync does not run while a book is open.
+Open Settings → Google Drive sync and choose Sync now on each device. After a successful sync, you can enable automatic sync on that device. It runs in the foreground after changes, on reopening and on reconnecting. Resolve conflicting edits with Sync now. The app requests the drive.appdata scope. A sync copies metadata and session records. Turn on file uploads to copy EPUBs and PDFs. Download individual files from the backup panel on a second device. For metadata-only use, import identical files and sync again. The app verifies file fingerprints and never matches by title. Automatic sync waits until the reader closes.
 
 A conflict requires choosing a whole record. Cancel preserves both versions. The app never assumes the higher percentage is correct. Shelf names are combined. Local deletion does not delete cloud copies. Disconnect forgets the local link. Delete cloud data removes synced records and files. The app does not add end-to-end encryption. See [the privacy notice](../mobile/PRIVACY.md).
 

@@ -263,6 +263,7 @@ export function Settings({
   close,
   inspect,
   backup,
+  sync,
   guide
 }: {
   shelves: string[]
@@ -272,6 +273,7 @@ export function Settings({
   close: () => void
   inspect: () => Promise<{ books: number; recovery: number; count: number }>
   backup: () => void
+  sync?: () => void
   guide: () => void
 }) {
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof inspect>>>()
@@ -432,6 +434,21 @@ export function Settings({
           value={p.online}
           update={(v) => change({ online: v })}
         />
+        {p.online && (
+          <>
+            <Toggle
+              label={t('Book suggestions', 'اقتراحات الكتب')}
+              value={p.recommendations}
+              update={(recommendations) => change({ recommendations })}
+            />
+            <p>
+              {t(
+                'Suggestions send one subject or author to Open Library. Ratings and reading history stay on this device for ranking.',
+                'ترسل الاقتراحات موضوعًا أو مؤلفًا إلى Open Library. يتم ترتيب النتائج محليًا حسب تقييماتك وسجل القراءة.'
+              )}
+            </p>
+          </>
+        )}
         <p>
           {t(
             'Open Library receives searches and ISBNs. Covers load from Open Library and Internet Archive. Free classics uses Wikisource. Define works offline after downloading the dictionary from GitHub. Only an explicit Wiktionary search sends the word online.',
@@ -439,6 +456,12 @@ export function Settings({
           )}
         </p>
       </Group>
+      {sync && (
+        <button className="pref-line sync-entry" onClick={sync}>
+          <HardDrive /> {t('Google Drive sync', 'مزامنة Google Drive')}{' '}
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
       <Group icon={<HardDrive />} title={t('Storage', 'التخزين')}>
         {usage && (
           <>

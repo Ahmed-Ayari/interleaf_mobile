@@ -5,7 +5,9 @@ import type { Book } from './main'
 import { deviceData } from './deviceData'
 import { t } from './preferences'
 
-const access = registerPlugin<{ authorize(): Promise<{ token: string }> }>(
+const access = registerPlugin<{
+  authorize(options: { silent: boolean }): Promise<{ token: string }>
+}>(
   'DriveAccess',
   import.meta.env.MODE === 'test'
     ? { web: async () => ({ authorize: async () => ({ token: 'test-only' }) }) }
@@ -33,8 +35,8 @@ export function reconcile(
   if (base === a) return remote
   return choose(local, remote)
 }
-async function connect() {
-  const { token } = await access.authorize().catch(() => {
+async function connect(silent = false) {
+  const { token } = await access.authorize({ silent }).catch(() => {
     throw Error('auth')
   })
   async function request(route: string, method = 'GET', body?: Blob) {
@@ -56,6 +58,7 @@ async function connect() {
   const account = deviceData.getItem('drive-account')
   if (account && account !== user.permissionId) throw Error('account')
   if (!account) {
+    if (silent) throw Error('auth')
     if (
       !confirm(
         t('Use this Google Drive account?', 'استخدام حساب Google Drive هذا؟') +
@@ -121,9 +124,11 @@ export async function syncLibrary(
   files: boolean,
   get: (id: string) => Promise<File>,
   apply: (rows: Book[], names: string[]) => Promise<void>,
-  base: Book[]
+  base: Book[],
+  silent = false,
+  current = () => true
 ) {
-  const drive = await connect()
+  const drive = await connect(silent)
   const old = drive.entries.filter((e) => e.name === manifest)
   const rows = new Map(books.filter((b) => b.id.length > 1).map((b) => [b.id, b]))
   const names = new Set(shelves)
@@ -139,6 +144,7 @@ export async function syncLibrary(
         book.id,
         local
           ? reconcile(local, book, prior && content(prior), (a, b) => {
+              if (silent) throw Error('conflict')
               const percent = (r: Book) => Math.round((r.fraction || 0) * 100) + '%'
               const choice = prompt(
                 a.title +
@@ -166,13 +172,16 @@ export async function syncLibrary(
     for (const book of books) {
       const name = 'interleaf-' + book.id
       if (book.manual || book.id.length === 1 || available.has(name)) continue
+      if (!current()) throw Error('stale')
       const file = await get(book.id)
       if ((await fingerprint(file)) !== book.id) throw Error('identity')
       await drive.upload(name, file)
     }
   const merged = [...rows.values()]
   const archive = await backup(merged, async () => undefined, [...names], true, true, sessions)
+  if (!current()) throw Error('stale')
   await drive.upload(manifest, archive)
+  if (!current()) throw Error('stale')
   await apply(merged, [...names])
   for (const [key, value] of Object.entries(sessions)) {
     if (deviceData.getItem(key) !== null) continue

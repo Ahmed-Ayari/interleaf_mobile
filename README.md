@@ -6,7 +6,7 @@ Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 an
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-[Try the 1.4 Android beta](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.4.0-beta.1) for PDF support, optional manual Drive sync and offline dictionaries. Back up your library before installing. The stable Android download is still 1.3.2.
+[Try Android 1.4 Beta 2](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.4.0-beta.2) for PDF support, optional automatic Drive sync, offline dictionaries and book suggestions in Discover. Back up your library before installing. The stable Android download is still 1.3.2.
 
 **[Download Interleaf 1.3.2 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.3.2/Interleaf-1.3.2.apk)** · [Release notes](mobile/RELEASE-1.3.2.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 

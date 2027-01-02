@@ -32,14 +32,14 @@ export function isbnKey(value: string) {
 }
 const strings = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
-export async function searchCatalog(term: string): Promise<Result[]> {
+export async function searchCatalog(term: string, field?: 'author' | 'subject'): Promise<Result[]> {
   if (!prefs().online) return []
-  const isbn = isbnKey(term)
+  const isbn = field ? '' : isbnKey(term)
   const params = new URLSearchParams({
     limit: '10',
     fields:
       'key,title,author_name,first_publish_year,cover_i,subject,editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn_13,editions.isbn_10',
-    [isbn ? 'isbn' : 'q']: isbn || term.trim()
+    [field || (isbn ? 'isbn' : 'q')]: isbn || term.trim()
   })
   const response = await fetch('https://openlibrary.org/search.json?' + params, {
     signal: AbortSignal.timeout(12000),

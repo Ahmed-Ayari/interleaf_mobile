@@ -1172,11 +1172,20 @@ function App() {
     moveBooks(rows)
     setPanel('move')
   }
-  const [cloudFiles, includeFiles] = useState(false)
+  const [cloudFiles, includeFiles] = useState(deviceData.getItem('drive-files') === '1')
+  const [auto, setAuto] = useState(deviceData.getItem('drive-auto') === '1')
+  const [syncScreen, showSync] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [wake, refreshDrive] = useState(0)
+  const syncingRef = useRef(false)
+
+  const lastSynced = useRef<Book[] | undefined>(undefined)
+  const driveBooks = useRef(books)
+  driveBooks.current = books
   const [remote, setRemote] = useState<Book[]>([])
   const [cloudMessage, setCloudMessage] = useState('')
-  async function driveAction(action: 'sync' | 'erase' | 'disconnect' | Book) {
-    if (busy || transferring.current) return
+  async function driveAction(action: 'sync' | 'erase' | 'disconnect' | Book, silent = false) {
+    if (busy || transferring.current || syncingRef.current) return
     if (
       action === 'erase' &&
       !confirm(
@@ -1187,8 +1196,12 @@ function App() {
       )
     )
       return
-    transferring.current = true
-    wait(true)
+    syncingRef.current = true
+    setSyncing(true)
+    if (!silent) {
+      transferring.current = true
+      wait(true)
+    }
     setCloudMessage('')
     try {
       const drive = await import('./drive')
@@ -1198,6 +1211,9 @@ function App() {
         await d.delete('files', 'drive-base')
         deviceData.removeItem('drive-account')
         deviceData.removeItem('drive-last')
+        deviceData.removeItem('drive-auto')
+        deviceData.removeItem('drive-files')
+        setAuto(false)
         includeFiles(false)
         setRemote([])
         setCloudMessage(
@@ -1222,9 +1238,24 @@ function App() {
                   (b.manual || books.some((local) => local.id === b.id))
               )
               .map((b) => ({ ...b, onDisk: books.find((local) => local.id === b.id)?.onDisk }))
+            if (
+              silent &&
+              (driveBooks.current !== books ||
+                transferring.current ||
+                document.querySelector('dialog[open]'))
+            )
+              throw Error('stale')
             if (!(await commitBooks(updates, names, [], true))) throw Error('storage')
           },
-          (await d.get('files', 'drive-base')) || []
+          (await d.get('files', 'drive-base')) || [],
+          silent,
+          () =>
+            !silent ||
+            (driveBooks.current === books &&
+              !transferring.current &&
+              !document.querySelector('dialog[open]') &&
+              deviceData.getItem('drive-auto') === '1' &&
+              !readerOpen.current)
         )
         await d.put(
           'files',
@@ -1259,25 +1290,36 @@ function App() {
     } catch (error) {
       const code = error instanceof Error ? error.message : ''
       setCloudMessage(
-        code === 'account'
-          ? t('Different account. Disconnect before switching.', 'افصل الحساب قبل تغييره.')
-          : code === 'auth' || code === '401' || code === '403'
-            ? t(
-                'Drive access unavailable. Check Google sign-in and app authorization.',
-                'تحقق من تسجيل الدخول وإذن Google Drive.'
-              )
-            : code === 'cancel'
-              ? t('Sync cancelled.', 'تم إلغاء المزامنة.')
-              : code === 'storage'
-                ? t('Check device storage.', 'تحقق من مساحة التخزين.')
-                : t(
-                    'Drive transfer failed. Check your connection and storage, then retry.',
-                    'تعذر النقل. تحقق من الاتصال والتخزين وأعد المحاولة.'
+        code === 'conflict'
+          ? t(
+              'Changes on both devices. Tap Sync now to choose a copy.',
+              'تغيّرت النسختان. اضغط على مزامنة الآن لاختيار نسخة.'
+            )
+          : code === 'stale'
+            ? t('Changes pending', 'تغييرات معلّقة')
+            : code === 'account'
+              ? t('Different account. Disconnect before switching.', 'افصل الحساب قبل تغييره.')
+              : code === 'auth' || code === '401' || code === '403'
+                ? t(
+                    'Drive access unavailable. Check Google sign-in and app authorization.',
+                    'تحقق من تسجيل الدخول وإذن Google Drive.'
                   )
+                : code === 'cancel'
+                  ? t('Sync cancelled.', 'تم إلغاء المزامنة.')
+                  : code === 'storage'
+                    ? t('Check device storage.', 'تحقق من مساحة التخزين.')
+                    : t(
+                        'Drive transfer failed. Check your connection and storage, then retry.',
+                        'تعذر النقل. تحقق من الاتصال والتخزين وأعد المحاولة.'
+                      )
       )
     } finally {
-      transferring.current = false
-      wait(false)
+      syncingRef.current = false
+      setSyncing(false)
+      if (!silent) {
+        transferring.current = false
+        wait(false)
+      }
     }
   }
   const [recovery, checkpoint] = useState<number>()
@@ -1346,7 +1388,66 @@ function App() {
     hideFinished,
     destination
   ])
+  const readerOpen = useRef(false)
+  readerOpen.current = !!active
   const [syncPending, retrySync] = useState(false)
+  useEffect(() => {
+    if (!auto) return
+    const resume = () => {
+      if (!document.hidden) {
+        lastSynced.current = undefined
+        refreshDrive((v) => v + 1)
+      }
+    }
+    window.addEventListener('online', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      window.removeEventListener('online', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [auto])
+  useEffect(() => {
+    if (
+      !auto ||
+      !ready ||
+      active ||
+      busy ||
+      syncing ||
+      syncPending ||
+      data ||
+      preferences ||
+      panel ||
+      detail ||
+      quick ||
+      editingBook ||
+      selection ||
+      !deviceData.getItem('drive-account') ||
+      lastSynced.current === allBooks
+    )
+      return
+    const timer = setTimeout(() => {
+      if (document.hidden || !navigator.onLine || transferring.current || syncingRef.current) return
+      lastSynced.current = allBooks
+      void driveAction('sync', true)
+    }, 3500)
+    return () => clearTimeout(timer)
+  }, [
+    books,
+    auto,
+    wake,
+    ready,
+    active,
+    busy,
+    syncing,
+    syncPending,
+    data,
+    preferences,
+    panel,
+    detail,
+    quick,
+    editingBook,
+    selection
+  ])
   const transferring = useRef(false)
   const picker = useRef<HTMLInputElement>(null)
   const latestAdd = useRef(add)
@@ -1471,10 +1572,15 @@ function App() {
       const replacements = new Map(updated.map((b) => [b.id, b]))
       const removed = new Set(deleted.map((b) => b.id))
       for (const b of deleted) if (b.id.length === 1) deviceData.setItem('hidden/' + b.id, '1')
-      set((old) => [
-        ...updated.filter((b) => !old.some((o) => o.id === b.id)),
-        ...old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b)
-      ])
+
+      set((old) => {
+        const next = [
+          ...updated.filter((b) => !old.some((o) => o.id === b.id)),
+          ...old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b)
+        ]
+        if (fromDrive) lastSynced.current = next
+        return next
+      })
       setCreatedShelves(catalog)
       selectBooks(undefined)
       closePanel()
@@ -1483,10 +1589,8 @@ function App() {
       alert(t('Could not save changes. Check device storage.'))
       return false
     } finally {
-      if (!fromDrive) {
-        wait(false)
-        transferring.current = false
-      }
+      wait(false)
+      transferring.current = false
     }
   }
   async function remove(rows: Book[]) {
@@ -1970,6 +2074,15 @@ function App() {
             recovery: (await d.get('files', 'recovery'))?.size || 0
           }
         }}
+        sync={
+          native || fixtures
+            ? () => {
+                configure(false)
+                showSync(true)
+                manage(true)
+              }
+            : undefined
+        }
         backup={() => {
           configure(false)
           go('Library')
@@ -2224,6 +2337,16 @@ function App() {
           </div>
         </div>
         <BookStats book={selected} />
+        {p.online && p.recommendations && (
+          <Catalog
+            key={selected.id}
+            related={selected}
+            read={open}
+            books={books}
+            show={show}
+            add={saveCatalogBook}
+          />
+        )}
       </main>
     )
   const available = books.filter((b) => !b.manual && !['Dropped', 'Finished'].includes(stateOf(b)))
@@ -2412,53 +2535,91 @@ function App() {
       )}
       {data && (
         <Sheet
-          title="Library backup"
+          title={syncScreen ? t('Google Drive sync', 'مزامنة Google Drive') : 'Library backup'}
           close={() => {
-            if (!busy) manage(false)
+            if (!busy) {
+              manage(false)
+              showSync(false)
+            }
           }}
         >
-          <p>
-            {t(
-              'Includes books, shelves, notes, reading history, goals and display preferences. Store this unencrypted file privately. Restore keeps existing records and settings.',
-              'تشمل الكتب والرفوف والملاحظات وسجل القراءة والأهداف وإعدادات العرض. احفظ الملف غير المشفّر في مكان خاص. تُحفظ السجلات الحالية.'
-            )}
-          </p>
-          <div className="actions">
-            <button disabled={busy} className="add" onClick={() => transfer()}>
-              {t('Create backup')}
-            </button>
-            <label>
-              {t('Restore')}
-              <input
-                hidden
-                aria-label={t('Restore file')}
-                disabled={busy}
-                type="file"
-                accept=".interleaf"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) void transfer(f)
-                  e.target.value = ''
-                }}
-              />
-            </label>
-          </div>
-          {(native || fixtures) && (
-            <details className="drive-sync">
-              <summary>Google Drive · {t('Optional sync', 'مزامنة اختيارية')}</summary>
+          {!syncScreen && (
+            <>
               <p>
                 {t(
-                  'Sync manually with your private Drive app folder. Includes book details, covers, progress, shelves, notes and reading sessions. No additional encryption. Deletions stay local.',
-                  'زامن يدوياً مع مجلد التطبيق الخاص في Drive. يشمل التفاصيل والأغلفة والتقدم والرفوف والملاحظات والجلسات دون تشفير إضافي. يبقى الحذف محلياً.'
+                  'Includes books, shelves, notes, reading history, goals and display preferences. Store this unencrypted file privately. Restore keeps existing records and settings.',
+                  'تشمل الكتب والرفوف والملاحظات وسجل القراءة والأهداف وإعدادات العرض. احفظ الملف غير المشفّر في مكان خاص. تُحفظ السجلات الحالية.'
+                )}
+              </p>
+              <div className="actions">
+                <button disabled={busy} className="add" onClick={() => transfer()}>
+                  {t('Create backup')}
+                </button>
+                <label>
+                  {t('Restore')}
+                  <input
+                    hidden
+                    aria-label={t('Restore file')}
+                    disabled={busy}
+                    type="file"
+                    accept=".interleaf"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) void transfer(f)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+          {(native || fixtures) && (
+            <details open={syncScreen || undefined} className="drive-sync">
+              <summary hidden={syncScreen}>
+                Google Drive · {t('Optional sync', 'مزامنة اختيارية')}
+              </summary>
+              <p>
+                {t(
+                  'Sync with your private Drive app folder. Includes book details, covers, progress, shelves, notes and reading sessions. No additional encryption. Deletions stay local.',
+                  'زامن مع مجلد التطبيق الخاص في Drive. يشمل التفاصيل والأغلفة والتقدم والرفوف والملاحظات والجلسات دون تشفير إضافي. يبقى الحذف محلياً.'
                 )}
               </p>
               <Toggle
                 label={t('Also upload EPUB and PDF files', 'رفع ملفات EPUB وPDF أيضاً')}
                 value={cloudFiles}
-                update={includeFiles}
+                disabled={syncing}
+                update={(v) => {
+                  includeFiles(v)
+                  deviceData.setItem('drive-files', v ? '1' : '0')
+                  lastSynced.current = undefined
+                }}
               />
-              <button disabled={busy} onClick={() => driveAction('sync')}>
-                {busy ? t('Working…') : t('Sync now', 'مزامنة الآن')}
+              {deviceData.getItem('drive-last') && (
+                <>
+                  <Toggle
+                    label={t('Automatic sync', 'مزامنة تلقائية')}
+                    value={auto}
+                    disabled={syncing}
+                    update={(v) => {
+                      setAuto(v)
+                      deviceData.setItem('drive-auto', v ? '1' : '0')
+                      lastSynced.current = undefined
+                    }}
+                  />
+                  <p>
+                    {t(
+                      'Sync on opening the app, after edits and when you close a book. Uses Wi-Fi or mobile data.',
+                      'تتم المزامنة عند فتح التطبيق وبعد التعديل وإغلاق الكتاب عبر الواي فاي أو بيانات الهاتف.'
+                    )}
+                  </p>
+                </>
+              )}
+              <button
+                className="sync-primary"
+                disabled={busy || syncing}
+                onClick={() => driveAction('sync')}
+              >
+                {busy || syncing ? t('Working…') : t('Sync now', 'مزامنة الآن')}
               </button>
               {deviceData.getItem('drive-last') && (
                 <p>
@@ -2474,91 +2635,102 @@ function App() {
               ))}
               {deviceData.getItem('drive-account') && (
                 <>
-                  <button disabled={busy} onClick={() => driveAction('disconnect')}>
+                  <button disabled={busy || syncing} onClick={() => driveAction('disconnect')}>
                     {t('Disconnect', 'قطع الاتصال')}
                   </button>
-                  <button disabled={busy} className="danger" onClick={() => driveAction('erase')}>
+                  <button
+                    disabled={busy || syncing}
+                    className="danger"
+                    onClick={() => driveAction('erase')}
+                  >
                     {t('Delete cloud data', 'حذف البيانات السحابية')}
                   </button>
                 </>
               )}
             </details>
           )}
-          <ChoiceRow
-            label={t('Local recovery copy', 'نسخة استعادة محلية')}
-            value={schedule}
-            options={[
-              ['daily', t('Daily', 'يومي')],
-              ['weekly', t('Weekly', 'أسبوعي')],
-              ['off', t('Off', 'متوقف')]
-            ]}
-            choose={(v) => {
-              deviceData.setItem('backup-frequency', v)
-              scheduleBackup(v)
-            }}
-          />
-          <p>
-            {t(
-              'Runs when the library is open. Moving a book to Trash also saves a recovery copy.',
-              'تُحفظ النسخة عند فتح المكتبة وعند نقل كتاب إلى المهملات.'
-            )}
-          </p>
-          {!!trash.length && (
-            <details>
-              <summary>
-                {t('Trash', 'المهملات')} ({trash.length})
-              </summary>
-              {trash.map((b) => (
-                <div key={b.id}>
-                  <p dir="auto">{b.title}</p>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      commitBooks([{ ...b, trashedAt: undefined }], [...shelves, ...memberships(b)])
-                    }
-                  >
-                    {t('Restore book', 'استعادة الكتاب')}
-                  </button>{' '}
-                  <button
-                    disabled={busy}
-                    className="danger"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          t(
-                            'Permanently remove this book from Trash? Existing backup copies will remain.',
-                            'حذف نهائي من المهملات؟ ستبقى النسخ الاحتياطية.'
+          {!syncScreen && (
+            <>
+              <ChoiceRow
+                label={t('Local recovery copy', 'نسخة استعادة محلية')}
+                value={schedule}
+                options={[
+                  ['daily', t('Daily', 'يومي')],
+                  ['weekly', t('Weekly', 'أسبوعي')],
+                  ['off', t('Off', 'متوقف')]
+                ]}
+                choose={(v) => {
+                  deviceData.setItem('backup-frequency', v)
+                  scheduleBackup(v)
+                }}
+              />
+              <p>
+                {t(
+                  'Runs when the library is open. Moving a book to Trash also saves a recovery copy.',
+                  'تُحفظ النسخة عند فتح المكتبة وعند نقل كتاب إلى المهملات.'
+                )}
+              </p>
+              {!!trash.length && (
+                <details>
+                  <summary>
+                    {t('Trash', 'المهملات')} ({trash.length})
+                  </summary>
+                  {trash.map((b) => (
+                    <div key={b.id}>
+                      <p dir="auto">{b.title}</p>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          commitBooks(
+                            [{ ...b, trashedAt: undefined }],
+                            [...shelves, ...memberships(b)]
                           )
-                        )
-                      )
-                        void commitBooks([], shelves, [b])
-                    }}
-                  >
-                    {t('Delete forever', 'حذف نهائي')}
-                  </button>
-                </div>
-              ))}
-            </details>
+                        }
+                      >
+                        {t('Restore book', 'استعادة الكتاب')}
+                      </button>{' '}
+                      <button
+                        disabled={busy}
+                        className="danger"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              t(
+                                'Permanently remove this book from Trash? Existing backup copies will remain.',
+                                'حذف نهائي من المهملات؟ ستبقى النسخ الاحتياطية.'
+                              )
+                            )
+                          )
+                            void commitBooks([], shelves, [b])
+                        }}
+                      >
+                        {t('Delete forever', 'حذف نهائي')}
+                      </button>
+                    </div>
+                  ))}
+                </details>
+              )}
+              {recovery && (
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    const file = await (await db).get('files', 'recovery')
+                    if (file) void transfer(file)
+                  }}
+                >
+                  {t('Recover missing books', 'استعادة الكتب المفقودة')} ·{' '}
+                  {new Date(recovery).toLocaleDateString(p.language)}
+                </button>
+              )}
+              <p>
+                {t(
+                  'One local recovery copy is kept for up to the next snapshot. It includes deleted books until replaced.',
+                  'يحتفظ التطبيق بنسخة استعادة محلية واحدة تشمل الكتب المحذوفة حتى تُستبدل.'
+                )}
+              </p>
+              <p role="status">{t(busy ? 'Working…' : notice)}</p>
+            </>
           )}
-          {recovery && (
-            <button
-              disabled={busy}
-              onClick={async () => {
-                const file = await (await db).get('files', 'recovery')
-                if (file) void transfer(file)
-              }}
-            >
-              {t('Recover missing books', 'استعادة الكتب المفقودة')} ·{' '}
-              {new Date(recovery).toLocaleDateString(p.language)}
-            </button>
-          )}
-          <p>
-            {t(
-              'One local recovery copy is kept for up to the next snapshot. It includes deleted books until replaced.',
-              'يحتفظ التطبيق بنسخة استعادة محلية واحدة تشمل الكتب المحذوفة حتى تُستبدل.'
-            )}
-          </p>
-          <p role="status">{t(busy ? 'Working…' : notice)}</p>
         </Sheet>
       )}
       {selection ? (
@@ -2600,7 +2772,7 @@ function App() {
           )}
           <h1>
             <Brand />
-            {t('Interleaf')}
+            {tab === 'Discover' ? t('Discover') : t('Interleaf')}
           </h1>
           <button
             className="preferences-trigger"
@@ -2640,7 +2812,29 @@ function App() {
           {updates.status.version}
         </button>
       )}
-      {tab === 'Catalog' ? (
+      {tab === 'Discover' ? (
+        <div className="discover-page">
+          {p.online && Capacitor.isNativePlatform() && (
+            <>
+              <h2>{t('Download books', 'تنزيل الكتب')}</h2>
+              <Classics
+                inline
+                books={books}
+                read={(b) => {
+                  closePanel()
+                  open(b)
+                }}
+                importBook={async (file, path, page) => {
+                  const ok = await add(file, path, undefined, page)
+                  if (ok) closePanel()
+                  return ok
+                }}
+              />
+            </>
+          )}
+          <Catalog discover read={open} books={books} show={show} add={saveCatalogBook} />
+        </div>
+      ) : tab === 'Catalog' ? (
         <Catalog read={open} books={books} show={show} add={saveCatalogBook} />
       ) : tab === 'Journal' ? (
         <>
@@ -3013,6 +3207,7 @@ function App() {
             [
               ['Home', House],
               ['Library', LibraryBig],
+              ['Discover', Compass],
               ['Journal', NotebookPen]
             ] as const
           ).map(([name, Icon]) => (
@@ -3025,6 +3220,7 @@ function App() {
                 selectShelf('')
                 search('')
                 choose('All')
+                setFormat('')
                 setHideFinished(false)
                 window.scrollTo(0, 0)
               }}

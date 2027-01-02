@@ -1750,3 +1750,195 @@ main .classics-list details.classic-row {
   display: list-item;
   cursor: pointer;
 }
+
+main .dock button {
+  font-size: 0.8125rem;
+  min-width: 0;
+  padding-inline: 2px;
+}
+main .dock {
+  padding-inline: 2%;
+}
+main.preferences .pref-group > summary,
+main.preferences .sync-entry,
+main .drive-sync > summary,
+main .discover-page .classics-list summary {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  font-weight: 650;
+  color: var(--ink);
+}
+main.preferences .pref-line,
+main dialog.sheet .pref-line,
+main .tools .choice-row,
+main .discover-page button,
+main .tools .drive-sync button {
+  font-size: 1rem;
+  line-height: 1.45;
+  min-height: 48px;
+  white-space: normal;
+}
+main.preferences .pref-group p,
+main dialog.sheet.tools p,
+main .discover-page .record-hint,
+main .discover-page .catalogue-hint {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+main.preferences h1,
+main .discover-page h2,
+main dialog.sheet.tools > h2,
+article dialog.sheet.tools > h2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: normal;
+}
+main .drive-sync {
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+  margin-block: 16px;
+}
+main .drive-sync summary[hidden] {
+  display: none;
+}
+main dialog.sheet .drive-sync button.sync-primary {
+  display: block;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  border-radius: 24px;
+  text-align: center;
+  width: 100%;
+  margin-block: 16px;
+}
+main .drive-sync button:not(.sync-primary) {
+  font-weight: 600;
+}
+main .sync-entry {
+  width: 100%;
+  padding: 16px 0;
+  gap: 12px;
+}
+.sync-entry span {
+  margin-inline-start: auto;
+}
+[dir='rtl'] .sync-entry span {
+  transform: rotate(180deg);
+}
+main dialog.tools .dictionary p,
+article dialog.tools .dictionary p,
+.pdf-reader .dictionary p {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  margin-block: 14px;
+  color: inherit;
+}
+.dictionary p em {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+dialog.sheet:has(.dictionary) > strong {
+  display: block;
+  font:
+    700 1.65rem/1.35 Georgia,
+    serif;
+  margin-block: 12px;
+}
+dialog.sheet .dictionary small,
+main.preferences .dictionary small {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+.dictionary-options [aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 700;
+}
+.discover-page h2 {
+  margin-block: 24px 14px;
+}
+.discover-page .classics-list {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.discover-page .classics-list summary {
+  padding-block: 14px;
+  cursor: pointer;
+}
+.discover-page .classics-list button {
+  font-weight: 600;
+}
+.discover-page .opds > button {
+  color: var(--accent);
+}
+.discover-page .classics-list input {
+  max-width: 100%;
+  min-width: 0;
+}
+
+article dialog.tools .dictionary-options button[aria-pressed='true'],
+main dialog.tools .dictionary-options button[aria-pressed='true'],
+.pdf-reader dialog.tools .dictionary-options button[aria-pressed='true'] {
+  background: transparent;
+  color: inherit;
+  border: 2px solid currentColor;
+}
+
+.suggestions,
+.suggest-opt {
+  margin-block: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.suggest-opt summary,
+.suggest-retry {
+  font-size: 1rem;
+  font-weight: 600;
+  min-height: 48px;
+  padding-block: 12px;
+}
+main .suggestions h2 {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.suggestions > div {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  gap: 16px;
+  scroll-snap-type: x proximity;
+  padding-block: 3px 12px;
+}
+main .suggestions button {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: stretch;
+  flex: 0 0 clamp(104px, 34%, 140px);
+  min-width: 0;
+  scroll-snap-align: start;
+  display: grid;
+  gap: 7px;
+  text-align: start;
+  white-space: normal;
+}
+.suggestions strong,
+.suggestions small {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.35;
+}
+.suggestions small {
+  font-size: 0.875rem;
+  color: var(--sub);
+  font-weight: 400;
+}

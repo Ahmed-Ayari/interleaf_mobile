@@ -13,6 +13,7 @@ export const defaults = {
   homeCollection: 'All',
   tracking: true,
   online: true,
+  recommendations: false,
   updates: true,
   guide: true,
   reminder: false,
@@ -91,6 +92,7 @@ export function t(en: string, ar?: string) {
   return current.language === 'ar' ? ar || arabic[en] || en : en
 }
 const arabic: Record<string, string> = {
+  Discover: 'استكشاف',
   Home: 'الرئيسية',
   'Library actions': 'إجراءات المكتبة',
   Shelves: 'الرفوف',

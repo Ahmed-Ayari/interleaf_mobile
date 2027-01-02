@@ -26,7 +26,6 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "AppUpdates")
 public class AppUpdates extends Plugin {
     private static final String REPO = "Ahmed-Ayari/interleaf_mobile";
-    private static final String FALLBACK = "https://interleaf-books.vercel.app/api/updates";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final long DAY = 86400000L;
     private volatile boolean idle, stopped;
@@ -97,8 +96,7 @@ public class AppUpdates extends Plugin {
             String host = target.getHost();
             if (!"https".equals(target.getProtocol()) || !(host.equals("api.github.com")
                     || host.equals("github.com") || host.equals("release-assets.githubusercontent.com")
-                    || host.equals("objects.githubusercontent.com")
-                    || host.equals("interleaf-books.vercel.app"))) throw new UpdateFailure("invalidResponse", false);
+                    || host.equals("objects.githubusercontent.com"))) throw new UpdateFailure("invalidResponse", false);
             HttpsURLConnection connection = (HttpsURLConnection) target.openConnection();
             try {
                 if (digest != null) {
@@ -110,8 +108,7 @@ public class AppUpdates extends Plugin {
                 connection.setReadTimeout(20000);
                 connection.setRequestProperty("User-Agent", "Interleaf-Android");
                 int code = connection.getResponseCode();
-                if (digest == null && ((code == 404 && host.equals("api.github.com"))
-                        || (code == 204 && host.equals("interleaf-books.vercel.app")))) return false;
+                if (digest == null && code == 404 && host.equals("api.github.com")) return false;
                 if (code == 302 || code == 301 || code == 307 || code == 308) {
                     String location = connection.getHeaderField("Location");
                     if (location == null) throw new UpdateFailure("invalidResponse", false);
@@ -155,7 +152,7 @@ public class AppUpdates extends Plugin {
     private JSONObject metadata(String url, int attempts) throws Exception {
         for (int attempt = 1; ; attempt++) {
             try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                progress(url.equals(FALLBACK) ? "fallback" : "checking", 0, 0, attempt);
+                progress("checking", 0, 0, attempt);
                 if (!fetch(url, out, 1048576, null, attempt)) return null;
                 return new JSONObject(out.toString("UTF-8"));
             } catch (IOException e) {
@@ -201,12 +198,7 @@ public class AppUpdates extends Plugin {
                     || c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) return "idle";
         }
         p.edit().putLong("lastAttempt", System.currentTimeMillis()).apply();
-        JSONObject release;
-        try {
-            release = metadata("https://api.github.com/repos/" + REPO + "/releases/latest", 3);
-        } catch (IOException | org.json.JSONException e) {
-            release = metadata(FALLBACK, 2);
-        }
+        JSONObject release = metadata("https://api.github.com/repos/" + REPO + "/releases/latest", 3);
         if (release == null) {
             p.edit().putLong("checked", System.currentTimeMillis()).apply();
             return "none";

@@ -60,13 +60,16 @@ try {
   await tap('Reading report')
   await check('calendar')
   await tap('Close')
-  for (const name of ['Discover', 'Journal', 'Library', 'Settings']) {
+  assert.equal(await page.locator('.dock button').count(), 3)
+  for (const name of ['Library', 'Add', 'Search Open Library']) await tap(name)
+  await check('Open Library')
+  for (const name of ['Journal', 'Library', 'Settings']) {
     await tap(name)
     await check(name)
   }
   await tap('Dark theme')
   await check('dark')
-  await page.locator('summary').filter({hasText:'Home screen'}).click()
+  await page.locator('summary').filter({ hasText: 'Home screen' }).click()
   await page.locator('.choice-row').last().click()
   await check('Home collection')
   await page.touchscreen.tap(8, 8)
@@ -127,11 +130,9 @@ try {
   await page.reload()
   await page.locator('.hero').waitFor()
   const start = Date.now()
-  await tap('Discover')
-  await page.getByText('Picked for you').waitFor()
-  const discover = Date.now() - start
   await tap('Library')
   await page.locator('.item').first().waitFor()
+  const elapsed = Date.now() - start
   assert.equal(await page.locator('.item').count(), 48)
   await page.getByText(/Show more books/).tap()
   assert.equal(await page.locator('.item').count(), 96)
@@ -139,8 +140,8 @@ try {
   await page.locator('.item').waitFor()
   assert.equal(await page.locator('.item').count(), 1)
   console.log(
-    'PASS 3000 synthetic books, Discover tap to heading ' +
-      discover +
+    'PASS 3000 synthetic books, Library tap to first book ' +
+      elapsed +
       ' ms, paging and full-library filtering'
   )
   console.log('PASS automated accessibility and overflow checks')

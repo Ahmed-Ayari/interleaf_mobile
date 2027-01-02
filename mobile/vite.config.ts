@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite'
-// The reader opens EPUB only; foliate's other formats (PDF, MOBI, comics, FB2) stay out of the app.
+// Foliate handles EPUB. PDFs use a separately loaded PDF.js reader.
 const UNUSED_FOLIATE_FORMATS = [
   './pdf.js',
   './mobi.js',
@@ -107,6 +107,7 @@ function epubOnly(): Plugin {
 }
 
 export default {
+  build: { target: 'es2022' },
   publicDir: '.cache/public',
   plugins: [epubOnly()],
   optimizeDeps: { exclude: ['foliate-js'] }

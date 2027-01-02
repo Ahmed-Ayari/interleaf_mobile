@@ -36,6 +36,16 @@ export function BookStats({ book }: { book: Book }) {
             {t('Sessions', 'الجلسات')} · {logs.length} · {t('Average', 'المتوسط')}{' '}
             {duration(time / logs.length)}
           </p>
+          <details>
+            <summary>{t('Session history', 'سجل الجلسات')}</summary>
+            {[...logs]
+              .sort((a, b) => b.started - a.started)
+              .map((l, i) => (
+                <p key={i}>
+                  {new Date(l.started).toLocaleString(prefs().language)} · {duration(l.elapsed)}
+                </p>
+              ))}
+          </details>
           {book.status !== 'Finished' && fraction > 0.01 && fraction < 1 && time >= 60 && (
             <p>
               {t('Estimated time left', 'الوقت المتبقي التقريبي')} ·{' '}

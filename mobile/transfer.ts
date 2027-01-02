@@ -120,7 +120,7 @@ const readerOptions: Record<string, string[]> = {
   turnSpeed: ['Paper', 'Swift', 'Instant'],
   family: ['serif', 'sans-serif', 'monospace', 'Literata', 'Atkinson']
 }
-function portable(key: string, value: unknown): value is string {
+export function portable(key: string, value: unknown): value is string {
   if (typeof value !== 'string') return false
   if (Object.hasOwn(readerOptions, key)) return readerOptions[key].includes(value)
   if (!/^\d+(\.\d+)?$/.test(value)) return false
@@ -187,13 +187,15 @@ export async function backup(
   books: Book[],
   get: (id: string) => Promise<File | undefined>,
   shelves: string[] = [],
-  includeHistory = false
+  includeHistory = false,
+  metadataOnly = false,
+  remoteSessions: Record<string, string> = {}
 ) {
   const parts: Blob[] = []
   const rows = []
   for (const b of books) {
-    const f = b.manual || b.id.length === 1 ? undefined : await get(b.id)
-    if (!b.manual && b.id.length > 1 && !f) throw Error('Missing EPUB')
+    const f = metadataOnly || b.manual || b.id.length === 1 ? undefined : await get(b.id)
+    if (!metadataOnly && !b.manual && b.id.length > 1 && !f) throw Error('Missing EPUB')
     const { onDisk, ...book } = b
     rows.push({ book, size: f?.size || 0 })
     if (f) parts.push(f)
@@ -203,7 +205,18 @@ export async function backup(
       format: 'interleaf-mobile-1',
       rows,
       shelves,
-      history: includeHistory ? history() : undefined
+      history: metadataOnly
+        ? {
+            values: {
+              ...remoteSessions,
+              ...Object.fromEntries(
+                Object.entries(history().values).filter(([key]) => key.startsWith('session/'))
+              )
+            }
+          }
+        : includeHistory
+          ? history()
+          : undefined
     })
   ])
   if (manifest.size > 64 * 1024 * 1024) throw Error('Manifest too large')
@@ -211,7 +224,7 @@ export async function backup(
   size.setUint32(0, manifest.size)
   return new Blob([size, manifest, ...parts], { type: 'application/octet-stream' })
 }
-export async function unpack(file: File) {
+export async function unpack(file: File, metadataOnly = false) {
   const size = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0)
   if (size > 64 * 1024 * 1024) throw Error()
   const manifest = JSON.parse(await file.slice(4, 4 + size).text())
@@ -262,6 +275,8 @@ export async function unpack(file: File) {
     )
       throw Error()
     delete b.onDisk
+    delete b.trashedAt
+    if (b.format !== undefined && !['pdf', 'epub'].includes(b.format)) throw Error()
     seen.add(b.id)
     if (n) {
       // Android document-provider slices can be readable but fail IndexedDB writes
@@ -276,18 +291,37 @@ export async function unpack(file: File) {
         parts.push(new Blob([bytes]))
       }
       if (bytesToHex(hash.digest()) !== b.id) throw Error()
-      const epub = new File(parts, 'restored.epub', { type: 'application/epub+zip' })
+      const pdf = (await parts[0].slice(0, 5).text()) === '%PDF-'
+      if (pdf !== (b.format === 'pdf')) throw Error('Invalid format')
+      const epub = new File(parts, pdf ? 'restored.pdf' : 'restored.epub', {
+        type: pdf ? 'application/pdf' : 'application/epub+zip'
+      })
       records.push({ book: b, file: epub })
       pos += n
     } else {
-      if (!/^[012]$/.test(b.id) && !(b.manual && /^manual-[\da-f-]{36}$/.test(b.id))) throw Error()
+      if (
+        !(metadataOnly && !b.manual && /^[a-f0-9]{64}$/.test(b.id)) &&
+        !/^[012]$/.test(b.id) &&
+        !(b.manual && /^manual-[\da-f-]{36}$/.test(b.id))
+      )
+        throw Error()
       records.push({ book: b })
     }
   }
   if (pos !== file.size) throw Error()
   const shelves: string[] = manifest.shelves ?? []
   if (!Array.isArray(shelves) || shelves.some((name) => typeof name !== 'string')) throw Error()
-  return { records, shelves, history: missingHistory(manifest.history) }
+  const sessions: Record<string, string> = {}
+  if (metadataOnly)
+    for (const [key, value] of Object.entries(manifest.history?.values || {})) {
+      if (key.startsWith('session/') && portable(key, value)) sessions[key] = value
+    }
+  return {
+    records,
+    shelves,
+    sessions,
+    history: missingHistory(metadataOnly ? undefined : manifest.history)
+  }
 }
 
 export function markdown(books: Book[]) {

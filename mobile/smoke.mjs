@@ -2,7 +2,10 @@ import { makeEpub } from '../tests/helpers/epub.ts'
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -66,7 +69,7 @@ try {
   await page.getByLabel('Back to library').click()
   await page.getByRole('button', { name: 'Library', exact: true }).click()
   const filters = page.locator('.library-toolbar button').first()
-  if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
+  if ((await filters.getAttribute('aria-expanded')) === 'false') await filters.click()
   await page.getByText('Imported', { exact: true }).click()
   assert.equal(await page.locator('.item').count(), 1)
   await page.locator('.item button').first().click()
@@ -109,7 +112,8 @@ try {
   await page.reload()
   await page.getByText('Today’s reading').click()
   await page.locator('select').selectOption('20')
-  await page.getByText('Discover', { exact: true }).click()
+  for (const name of ['Library', 'Add', 'Search Open Library'])
+    await page.getByRole('button', { name, exact: true }).click()
   await page.getByText('Explore Open Library').waitFor()
   await page.getByText('Home', { exact: true }).click()
   await page.locator('.hero').click()

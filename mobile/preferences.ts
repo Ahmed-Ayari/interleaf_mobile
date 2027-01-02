@@ -109,7 +109,6 @@ const arabic: Record<string, string> = {
   'Add to library': 'إضافة إلى المكتبة',
   'Discard changes?': 'هل تريد تجاهل التغييرات؟',
   Library: 'المكتبة',
-  Discover: 'استكشف',
   Journal: 'اليوميات',
   Import: 'استيراد',
   Settings: 'الإعدادات',
@@ -149,7 +148,7 @@ const arabic: Record<string, string> = {
   'No matching books on this shelf.': 'لا توجد كتب مطابقة على هذا الرف.',
   'Tap a bookmark to save a book.': 'اضغط على علامة الحفظ لحفظ كتاب.',
   'Open a book to start reading.': 'افتح كتابًا لبدء القراءة.',
-  'Import an EPUB to add it here.': 'استورد ملف EPUB لإضافته هنا.',
+  'Import an EPUB or PDF to add it here.': 'استورد ملف EPUB أو PDF لإضافته هنا.',
   'Add a book to get started.': 'أضف كتابًا للبدء.',
   'Library backup': 'نسخة المكتبة الاحتياطية',
   'Create backup': 'إنشاء نسخة احتياطية',
@@ -193,7 +192,6 @@ const arabic: Record<string, string> = {
   'Bookmarked page': 'صفحة محفوظة',
   'No matching journal entries.': 'لا توجد نتائج مطابقة.',
   'Notes, highlights and reviews will appear here.': 'ستظهر ملاحظاتك واقتباساتك ومراجعاتك هنا.',
-  'Unread on your shelf': 'كتب لم تقرأها',
   'Explore Open Library': 'استكشف المكتبة المفتوحة',
   'Title or author': 'العنوان أو المؤلف',
   Search: 'بحث',
@@ -257,7 +255,7 @@ const arabic: Record<string, string> = {
   'Could not search this book.': 'تعذّر البحث في هذا الكتاب.',
   'Catalogue unavailable. You can still read offline.':
     'الفهرس غير متاح. يمكنك متابعة القراءة دون اتصال.',
-  'Could not open the shared EPUB. Try Import.': 'تعذّر فتح الكتاب المشترك. جرّب الاستيراد.',
+  'Could not open the shared book. Try Import.': 'تعذّر فتح الكتاب المشترك. جرّب الاستيراد.',
   'Local recovery copy unavailable. Create a manual backup.':
     'نسخة الاستعادة المحلية غير متاحة. أنشئ نسخة احتياطية يدويًا.',
   'File cleanup incomplete.': 'لم يكتمل حذف الملفات.',
@@ -269,8 +267,8 @@ const arabic: Record<string, string> = {
   'Export canceled or unavailable.': 'أُلغي التصدير أو أنه غير متاح.',
   'Local storage unavailable.': 'التخزين المحلي غير متاح.',
   'Could not save changes. Check device storage.': 'تعذّر حفظ التغييرات. تحقق من مساحة التخزين.',
-  'Choose an EPUB up to 300 MB.': 'اختر ملف EPUB لا يتجاوز ٣٠٠ ميغابايت.',
-  'Couldn’t import this EPUB. Check the file and available storage.':
+  'Choose an EPUB or PDF up to 300 MB.': 'اختر ملف EPUB أو PDF لا يتجاوز ٣٠٠ ميغابايت.',
+  'Couldn’t import this book. Check the file and available storage.':
     'تعذّر استيراد الكتاب. تحقق من الملف والمساحة المتاحة.',
   'Cannot open this image.': 'تعذّر فتح الصورة.',
   'Share canceled or quote too long.': 'أُلغيت المشاركة أو الاقتباس طويل جدًا.',

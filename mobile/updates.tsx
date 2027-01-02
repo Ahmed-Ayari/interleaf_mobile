@@ -10,7 +10,7 @@ type Status = {
   error?: string
 }
 type Progress = {
-  state: 'checking' | 'fallback' | 'downloading' | 'verifying'
+  state: 'checking' | 'downloading' | 'verifying'
   received: number
   size: number
   progress: number
@@ -193,9 +193,7 @@ export function UpdateControls({
               ? t('Downloading update', 'جارٍ تنزيل التحديث') + ' · ' + progress.progress + '%'
               : progress?.state === 'verifying'
                 ? t('Verifying download…', 'جارٍ التحقق من التنزيل…')
-                : progress?.state === 'fallback'
-                  ? t('Checking backup update service…', 'جارٍ فحص خدمة التحديث الاحتياطية…')
-                  : t('Checking for updates…', 'جارٍ البحث عن تحديثات…')}
+                : t('Checking for updates…', 'جارٍ البحث عن تحديثات…')}
             {(progress?.attempt || 0) > 1 &&
               ' · ' + t('Retry', 'إعادة المحاولة') + ' ' + progress?.attempt}
           </p>

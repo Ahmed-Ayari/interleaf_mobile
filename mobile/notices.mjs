@@ -22,6 +22,7 @@ for (const name of [
   'tslib',
   'dompurify',
   'foliate-js',
+  'pdfjs-dist',
   'idb',
   'lucide-react',
   'marked',

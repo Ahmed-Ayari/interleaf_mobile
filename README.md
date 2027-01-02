@@ -1,10 +1,14 @@
+<img src="docs/brand/interleaf.png" width="80" alt="" />
+
 # Interleaf for Android
 
 Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 and later.
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-**[Download Interleaf 1.0.1 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.0.1/Interleaf-1.0.1.apk)** · [Release notes](mobile/RELEASE-1.0.1.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
+[Try the 1.4 Android beta](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.4.0-beta.1) for PDF support, optional manual Drive sync and offline dictionaries. Back up your library before installing. The stable Android download is still 1.3.2.
+
+**[Download Interleaf 1.3.2 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.3.2/Interleaf-1.3.2.apk)** · [Release notes](mobile/RELEASE-1.3.2.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
 <p align="center">
   <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
@@ -12,16 +16,11 @@ that inspired them. Your library stays on your device. No account or desktop app
   <img src="docs/screenshots/android/read.png" width="30%" alt="Low Tide open in the reader with text settings and a progress slider">
 </p>
 
-## Coming in 1.1.0
+## In development for 1.4
 
-The [1.1.0 release candidate](mobile/RELEASE-1.1.0.md) is on main. The download above remains the current public version.
+The development build has three tabs. Use **Library → Add → Search Open Library** for titles, authors and ISBNs. On Android, **More sources** includes Project Gutenberg search, Wikisource classics, custom OPDS 1 catalogs and direct HTTPS EPUB imports up to 32 MB. Use a direct file link without redirects or sign-in. Select **Attach EPUB** on a saved record to add your own copy and keep the journal.
 
-<p align="center">
-  <img src="docs/screenshots/android/discover-110.png" width="30%" alt="Discover with genre and author choices">
-  <img src="docs/screenshots/android/free-classics.png" width="30%" alt="Wikisource editions and download controls">
-</p>
-
-Preview editions and covers, search Google Books through an optional Vercel fallback, or download one of six English classics through [Wikisource WS Export](https://wikisource.org/wiki/Wikisource:WS_Export). Select **Attach EPUB** on a saved book to add your own copy and keep the journal.
+Select a word and choose **Define** to look it up in the optional Simple English dictionary. Download or remove the pack under **Settings → Dictionaries**. [Dictionary sources and license](mobile/dictionaries/README.md).
 
 ## Book controls
 
@@ -36,7 +35,7 @@ Screenshots use test books. New libraries start empty.
 
 ## Start reading
 
-Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.0.1). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
+Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.3.2). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
 
 1. New libraries start empty. Tap **Import** to choose a DRM-free EPUB up to 300 MiB.
 2. Swipe to turn pages. Tap the page to show controls, then **Aa** to adjust the font,
@@ -46,7 +45,7 @@ Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/int
 ## Explore your library
 
 - **Library** organizes books by shelf, status, rating and favorites. Add print books manually or tap **Scan ISBN** and center the printed barcode in the live camera guide. The number fills in automatically. Deleting a book removes its local copy, notes and review. A recovery snapshot may retain a copy.
-- **Discover** recommends unread titles from your collection. Open Library searches can add book details to your reading list. Import an EPUB separately to read the book.
+- Open Library search saves book details. Import an EPUB separately to read the book.
 - **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
 - **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.
 - **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts, localized journal exports and right-aligned quote cards.

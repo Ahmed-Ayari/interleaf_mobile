@@ -15,7 +15,7 @@ public class ReadingStore extends Plugin {
         android.net.Uri uri = intent.getData();
         if (!android.content.Intent.ACTION_VIEW.equals(intent.getAction()) ||
             uri == null || !"content".equals(uri.getScheme()) ||
-            !"application/epub+zip".equals(intent.getType()) ||
+            (!"application/epub+zip".equals(intent.getType()) && !"application/pdf".equals(intent.getType())) ||
             (intent.getFlags() & android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0 ||
             (getContext().getPackageName()+".fileprovider").equals(uri.getAuthority())) return;
         pending = uri;

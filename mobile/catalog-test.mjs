@@ -51,7 +51,7 @@ try {
     )
   }
   await page.goto(server.resolvedUrls.local[0])
-  await click('Discover')
+  for (const name of ['Library', 'Add', 'Search Open Library']) await click(name)
   await page.getByLabel('Catalogue search').fill('978-0-14-032872-1')
   await click('Search')
   await page.locator('.catalog-thumb img').first().waitFor({ timeout: 22000 })

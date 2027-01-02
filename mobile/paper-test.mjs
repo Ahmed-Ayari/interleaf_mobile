@@ -1,7 +1,10 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const server = await preview({ build: {outDir: '.cache/test-dist'}, preview: { host: '127.0.0.1' } })
+const server = await preview({
+  build: { outDir: '.cache/test-dist' },
+  preview: { host: '127.0.0.1' }
+})
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({
@@ -16,8 +19,7 @@ try {
     await page.emulateMedia({ colorScheme })
     await page.locator('html[data-mode=' + colorScheme + '] h1 .brand-leaf').waitFor()
     const fill = await page.locator('h1 .brand-leaf').evaluate((el) => getComputedStyle(el).fill)
-    const [r, g, b] = fill.match(/\d+/g).map(Number)
-    assert.ok(g > r && g > b, 'Green leaf in ' + colorScheme)
+    assert.equal(fill, colorScheme === 'dark' ? 'rgb(245, 241, 232)' : 'rgb(16, 59, 48)')
   }
   const open = async () => {
     await page.locator('.hero').tap()

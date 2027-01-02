@@ -3,9 +3,6 @@ import { prefs } from './preferences'
 
 export type Result = {
   key: string
-  googleId?: string
-  description?: string
-  published?: string
   title: string
   author_name?: string[]
   first_publish_year?: number
@@ -35,14 +32,14 @@ export function isbnKey(value: string) {
 }
 const strings = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
-export async function searchCatalog(term: string, field?: 'subject' | 'author'): Promise<Result[]> {
+export async function searchCatalog(term: string): Promise<Result[]> {
   if (!prefs().online) return []
-  const isbn = field ? '' : isbnKey(term)
+  const isbn = isbnKey(term)
   const params = new URLSearchParams({
     limit: '10',
     fields:
       'key,title,author_name,first_publish_year,cover_i,subject,editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn_13,editions.isbn_10',
-    [field || (isbn ? 'isbn' : 'q')]: isbn || term.trim()
+    [isbn ? 'isbn' : 'q']: isbn || term.trim()
   })
   const response = await fetch('https://openlibrary.org/search.json?' + params, {
     signal: AbortSignal.timeout(12000),
@@ -76,58 +73,6 @@ export async function searchCatalog(term: string, field?: 'subject' | 'author'):
   })
 }
 
-export function googleImage(id?: string) {
-  if (prefs().online && id && /^[a-zA-Z0-9_-]{1,60}$/.test(id))
-    return (
-      'https://books.google.com/books/content?id=' +
-      id +
-      '&printsec=frontcover&img=1&zoom=1&source=gbs_api'
-    )
-}
-export async function googleSearch(query: string): Promise<Result[]> {
-  if (!prefs().online) return []
-  const isbn = isbnKey(query)
-  const response = await fetch('https://interleaf-books.vercel.app/api/books', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ q: isbn ? 'isbn:' + isbn : query.trim() }),
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(14000)
-  })
-  if (response.status === 429) throw Error('limit')
-  if (!response.ok) throw Error('Search failed')
-  const { items } = await response.json()
-  if (!Array.isArray(items)) return []
-  return items.flatMap(({ id, volumeInfo: v }) => {
-    if (
-      typeof id !== 'string' ||
-      !googleImage(id) ||
-      typeof v?.title !== 'string' ||
-      !v.title.trim()
-    )
-      return []
-    const ids = Array.isArray(v.industryIdentifiers)
-      ? v.industryIdentifiers.flatMap((x: { identifier?: string }) =>
-          typeof x?.identifier === 'string' ? [isbnKey(x.identifier)] : []
-        )
-      : []
-    return [
-      {
-        key: 'google:' + id,
-        googleId: id,
-        edition: 'google:' + id,
-        title: v.title.trim(),
-        author_name: strings(v.authors),
-        isbn: ids.find(Boolean),
-        subjects: strings(v.categories),
-        language: typeof v.language === 'string' ? v.language : undefined,
-        description: typeof v.description === 'string' ? v.description.slice(0, 4000) : '',
-        published: typeof v.publishedDate === 'string' ? v.publishedDate : undefined
-      }
-    ]
-  })
-}
 export function metadata(h: Result) {
   return {
     catalogWork: h.key,

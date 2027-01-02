@@ -1,3 +1,8 @@
+import { useMemo } from 'react'
+import { lazy, Suspense } from 'react'
+const PdfReader = lazy(() => import('./Pdf').then((m) => ({ default: m.Pdf })))
+import { Brand } from './Brand'
+import { Definition } from './Dictionary'
 import { deviceData, type Store } from './deviceData'
 import {
   memberships,
@@ -11,7 +16,7 @@ import {
   shelfKey
 } from './shelves'
 import { Classics } from './Classics'
-import { googleImage, useCatalogCover } from './catalog'
+import { useCatalogCover } from './catalog'
 import { BookStats } from './Report'
 import { useReadingTime } from './readingTime'
 import { useUpdates } from './updates'
@@ -60,7 +65,7 @@ import literata from '@fontsource/literata/files/literata-latin-400-normal.woff2
 import atkinson from '@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2?url'
 import { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { App as Android } from '@capacitor/app'
-import { Activity, Discover, Similar } from './features'
+import { Activity, Catalog } from './features'
 import { Overlayer } from 'foliate-js/overlayer.js'
 import { Compass, Star } from 'lucide-react'
 import { Capacitor, registerPlugin, SystemBars } from '@capacitor/core'
@@ -74,7 +79,6 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  Leaf,
   Plus,
   X,
   LibraryBig
@@ -99,6 +103,8 @@ export type Place = {
   tags?: string
 }
 export type Book = {
+  format?: 'pdf' | 'epub'
+  trashedAt?: number
   onDisk?: boolean
   manual?: boolean
   status?: string
@@ -281,11 +287,7 @@ function label(value: unknown): string {
 function Cover({ book: b }: { book: Book }) {
   const thumbnail = useCatalogCover(b.cover ? undefined : b.coverId, true)
   const [broken, markBroken] = useState(false)
-  const google =
-    !broken && b.catalogWork?.startsWith('google:')
-      ? googleImage(b.catalogWork.slice(7))
-      : undefined
-  if (b.cover || thumbnail || google)
+  if (!broken && (b.cover || thumbnail))
     return (
       <div className="cover">
         <img
@@ -293,7 +295,7 @@ function Cover({ book: b }: { book: Book }) {
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => markBroken(true)}
-          src={b.cover || thumbnail || google}
+          src={b.cover || thumbnail}
           alt=""
         />
       </div>
@@ -396,6 +398,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
     window.addEventListener('interleaf-history-full', warn, { once: true })
     return () => window.removeEventListener('interleaf-history-full', warn)
   }, [])
+  const [definition, define] = useState('')
   const [selection, pick] = useState<{ text: string; cfi: string; doc: Document }>()
   const [speed, setSpeed] = useState(preferredSpeed)
   const styleDialog = useRef<HTMLDialogElement>(null)
@@ -608,7 +611,8 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       data-spread={spread || undefined}
       className={(night ? 'night ' : '') + (hidden && !editing ? 'quiet' : '')}
     >
-      {selection && !editing && !panel && (
+      {definition && <Definition text={definition} close={() => define('')} />}
+      {selection && !definition && !editing && !panel && (
         <div className="palette" onPointerDown={(e) => e.preventDefault()}>
           {['#ffc229', '#39bf91', '#fa7298'].map((color, i) => (
             <button
@@ -641,20 +645,16 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
               }}
             />
           ))}
-          {prefs().online && (
-            <a
-              className="define"
-              target="_blank"
-              rel="noreferrer"
-              href={
-                'https://en.wiktionary.org/wiki/' +
-                encodeURIComponent(selection.text.trim().slice(0, 90))
-              }
-              aria-label={t('Look up on Wiktionary')}
-            >
-              {t('Define')}
-            </a>
-          )}
+          <button
+            className="define"
+            onClick={() => {
+              define(selection.text)
+              selection.doc.getSelection()?.removeAllRanges()
+              pick(undefined)
+            }}
+          >
+            {t('Define')}
+          </button>
           <button
             aria-label={t('Cancel highlight')}
             onClick={() => {
@@ -1088,10 +1088,15 @@ function App() {
 
   const p = usePreferences(),
     [preferences, configure] = useState<boolean | 'updates'>(false)
-  const [books, set] = useState<Book[]>([]),
+  const [allBooks, set] = useState<Book[]>([]),
+    books = useMemo(() => allBooks.filter((b) => !b.trashedAt), [allBooks]),
+    trash = allBooks.filter((b) => b.trashedAt),
+    [schedule, scheduleBackup] = useState(deviceData.getItem('backup-frequency') || 'daily'),
+    [tick, refreshBackup] = useState(0),
     [active, open] = useState<Book>(),
     [query, search] = useState(''),
     [filter, choose] = useState('All'),
+    [format, setFormat] = useState(''),
     [hideFinished, setHideFinished] = useState(false),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
@@ -1143,6 +1148,7 @@ function App() {
     showShelves(false)
     selectShelf(name)
     choose(status)
+    setFormat('')
     setHideFinished(false)
     search('')
     sort('Recent')
@@ -1166,6 +1172,114 @@ function App() {
     moveBooks(rows)
     setPanel('move')
   }
+  const [cloudFiles, includeFiles] = useState(false)
+  const [remote, setRemote] = useState<Book[]>([])
+  const [cloudMessage, setCloudMessage] = useState('')
+  async function driveAction(action: 'sync' | 'erase' | 'disconnect' | Book) {
+    if (busy || transferring.current) return
+    if (
+      action === 'erase' &&
+      !confirm(
+        t(
+          'Delete all Interleaf data from Google Drive? Local books will stay.',
+          'حذف جميع بيانات التطبيق من Google Drive؟ ستبقى الكتب المحلية.'
+        )
+      )
+    )
+      return
+    transferring.current = true
+    wait(true)
+    setCloudMessage('')
+    try {
+      const drive = await import('./drive')
+      const d = await db
+      if (action === 'erase' || action === 'disconnect') {
+        if (action === 'erase') await drive.eraseCloud()
+        await d.delete('files', 'drive-base')
+        deviceData.removeItem('drive-account')
+        deviceData.removeItem('drive-last')
+        includeFiles(false)
+        setRemote([])
+        setCloudMessage(
+          action === 'erase'
+            ? t('Cloud data deleted.', 'تم حذف البيانات السحابية.')
+            : t(
+                'Disconnected. You can revoke access in your Google account.',
+                'تم قطع الاتصال. يمكنك إلغاء الإذن من حساب Google.'
+              )
+        )
+      } else if (action === 'sync') {
+        const result = await drive.syncLibrary(
+          books,
+          shelves,
+          cloudFiles,
+          (id) => (books.find((b) => b.id === id)?.onDisk ? readNative(id) : d.get('files', id)),
+          async (rows, names) => {
+            const updates = rows
+              .filter(
+                (b) =>
+                  !trash.some((r) => r.id === b.id) &&
+                  (b.manual || books.some((local) => local.id === b.id))
+              )
+              .map((b) => ({ ...b, onDisk: books.find((local) => local.id === b.id)?.onDisk }))
+            if (!(await commitBooks(updates, names, [], true))) throw Error('storage')
+          },
+          (await d.get('files', 'drive-base')) || []
+        )
+        await d.put(
+          'files',
+          result.merged.filter((b) => b.manual || books.some((local) => local.id === b.id)),
+          'drive-base'
+        )
+        const missing = result.merged.filter(
+          (b) => !b.manual && !allBooks.some((local) => local.id === b.id)
+        )
+        setRemote(missing.filter((b) => result.available.includes('interleaf-' + b.id)))
+        setCloudMessage(
+          missing.some((b) => !result.available.includes('interleaf-' + b.id))
+            ? t(
+                'Synced. Import matching files here and sync again to get their notes and progress.',
+                'تمت المزامنة. استورد الملفات المطابقة ثم زامن مجدداً لاستعادة التقدم والملاحظات.'
+              )
+            : t('Synced.', 'تمت المزامنة.')
+        )
+      } else {
+        const file = await drive.downloadBook(action)
+        if (native) {
+          await storeNative(action.id, file)
+          await storage.verifyImport({ id: action.id })
+        } else await d.put('files', file, action.id)
+        if (!(await commitBooks([{ ...action, onDisk: native }], shelves, [], true)))
+          throw Error('storage')
+        const base: Book[] = (await d.get('files', 'drive-base')) || []
+        await d.put('files', [...base.filter((b) => b.id !== action.id), action], 'drive-base')
+        setRemote(remote.filter((b) => b.id !== action.id))
+        setCloudMessage(t('Downloaded.', 'تم التنزيل.'))
+      }
+    } catch (error) {
+      const code = error instanceof Error ? error.message : ''
+      setCloudMessage(
+        code === 'account'
+          ? t('Different account. Disconnect before switching.', 'افصل الحساب قبل تغييره.')
+          : code === 'auth' || code === '401' || code === '403'
+            ? t(
+                'Drive access unavailable. Check Google sign-in and app authorization.',
+                'تحقق من تسجيل الدخول وإذن Google Drive.'
+              )
+            : code === 'cancel'
+              ? t('Sync cancelled.', 'تم إلغاء المزامنة.')
+              : code === 'storage'
+                ? t('Check device storage.', 'تحقق من مساحة التخزين.')
+                : t(
+                    'Drive transfer failed. Check your connection and storage, then retry.',
+                    'تعذر النقل. تحقق من الاتصال والتخزين وأعد المحاولة.'
+                  )
+      )
+    } finally {
+      transferring.current = false
+      wait(false)
+    }
+  }
   const [recovery, checkpoint] = useState<number>()
   const [detail, show] = useState<string>()
   const selected = books.find((b) => b.id === detail)
@@ -1185,7 +1299,7 @@ function App() {
       !busy
   )
   const [limit, showMore] = useState(48)
-  useEffect(() => showMore(48), [query, filter, hideFinished, shelf, order])
+  useEffect(() => showMore(48), [query, format, filter, hideFinished, shelf, order])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
@@ -1205,8 +1319,12 @@ function App() {
       else if (preferences) configure(false)
       else if (active) open(undefined)
       else if (detail) show(undefined)
+      else if (tab === 'Catalog') go('Library')
       else if (query) search('')
-      else if (tab === 'Library' && (shelfView || shelf || hideFinished || filter !== 'All'))
+      else if (
+        tab === 'Library' &&
+        (shelfView || shelf || format || hideFinished || filter !== 'All')
+      )
         openCollection()
       else if (tab !== 'Home') go('Home')
       else Android.minimizeApp()
@@ -1224,6 +1342,7 @@ function App() {
     shelfView,
     shelf,
     filter,
+    format,
     hideFinished,
     destination
   ])
@@ -1246,13 +1365,22 @@ function App() {
           if (!moved) await Filesystem.deleteFile(opt).catch(() => {})
         }
       } catch {
-        warn('Could not open the shared EPUB. Try Import.')
+        warn('Could not open the shared book. Try Import.')
       }
     })
     return () => {
       void listener.then((l) => l.remove())
     }
   }, [ready])
+  useEffect(() => {
+    const refresh = () => refreshBackup((v) => v + 1)
+    window.addEventListener('focus', refresh)
+    const timer = setInterval(refresh, 3600000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      clearInterval(timer)
+    }
+  }, [])
   async function snapshot(records: Book[]) {
     const stored = records.filter((b) => !samples.includes(b))
     if (!stored.length) return
@@ -1261,7 +1389,8 @@ function App() {
     const blob = await backup(
       stored,
       (id) => (byId.get(id)?.onDisk ? readNative(id) : d.get('files', id)),
-      shelves
+      shelves,
+      true
     )
     const stamp = Date.now()
     await d.put(
@@ -1279,29 +1408,39 @@ function App() {
       .then((f: File | undefined) => {
         if (stale) return
         if (f) checkpoint(f.lastModified)
-        if (!busy && !active && (!f || Date.now() - f.lastModified > 86400000))
+        if (
+          schedule !== 'off' &&
+          !busy &&
+          !active &&
+          (!f || Date.now() - f.lastModified > 86400000 * (schedule === 'weekly' ? 7 : 1))
+        )
           return snapshot(books)
       })
       .catch(() => warn('Local recovery copy unavailable. Create a manual backup.'))
     return () => {
       stale = true
     }
-  }, [ready, active, books, busy])
+  }, [ready, active, books, busy, schedule, tick])
   function dated(book: Book, old?: Book) {
     if (book.status !== 'Finished')
       return book.finishedAt ? { ...book, finishedAt: undefined } : book
     if (book.finishedAt || old?.status === 'Finished') return book
     return { ...book, finishedAt: Date.now() }
   }
-  async function commitBooks(updated: Book[], names = shelves, deleted: Book[] = []) {
-    if (transferring.current || busy || !ready) return false
+  async function commitBooks(
+    updated: Book[],
+    names = shelves,
+    deleted: Book[] = [],
+    fromDrive = false
+  ) {
+    if ((!fromDrive && (transferring.current || busy)) || !ready) return false
     transferring.current = true
     wait(true)
     warn('')
     try {
       const previous = new Map(books.map((b) => [b.id, b]))
       updated = updated.map((book) => dated(book, previous.get(book.id)))
-      if (deleted.length) await snapshot(books)
+      if (updated.some((b) => b.trashedAt)) await snapshot(books)
       const d = await db
       const tx = d.transaction(['books', 'files'], 'readwrite')
       const records = tx.objectStore('books'),
@@ -1332,7 +1471,10 @@ function App() {
       const replacements = new Map(updated.map((b) => [b.id, b]))
       const removed = new Set(deleted.map((b) => b.id))
       for (const b of deleted) if (b.id.length === 1) deviceData.setItem('hidden/' + b.id, '1')
-      set((old) => old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b))
+      set((old) => [
+        ...updated.filter((b) => !old.some((o) => o.id === b.id)),
+        ...old.filter((b) => !removed.has(b.id)).map((b) => replacements.get(b.id) || b)
+      ])
       setCreatedShelves(catalog)
       selectBooks(undefined)
       closePanel()
@@ -1341,8 +1483,10 @@ function App() {
       alert(t('Could not save changes. Check device storage.'))
       return false
     } finally {
-      wait(false)
-      transferring.current = false
+      if (!fromDrive) {
+        wait(false)
+        transferring.current = false
+      }
     }
   }
   async function remove(rows: Book[]) {
@@ -1353,13 +1497,13 @@ function App() {
     if (
       !confirm(
         t(
-          'Delete ' + title + ' and their files, notes and reviews?',
-          'حذف ' + title + ' والملفات والملاحظات والمراجعات؟'
+          'Move ' + title + ' to Trash? You can restore it from Backup.',
+          'نقل ' + title + ' إلى المهملات؟ يمكنك الاستعادة من النسخ الاحتياطي.'
         )
       )
     )
       return
-    if (await commitBooks([], shelves, rows)) {
+    if (await commitBooks(rows.map((b) => ({ ...b, trashedAt: Date.now() })))) {
       show(undefined)
       editor(false)
     }
@@ -1570,13 +1714,24 @@ function App() {
     warn('')
     let parsed: Awaited<ReturnType<typeof makeBook>> | undefined
     try {
-      if (!/\.epub$/i.test(file.name) || file.size > maxSize) {
-        warn('Choose an EPUB up to 300 MB.')
+      const pdf = (await file.slice(0, 5).text()) === '%PDF-'
+      if ((!pdf && !/\.epub$/i.test(file.name)) || file.size > maxSize) {
+        warn('Choose an EPUB or PDF up to 300 MB.')
         return
       }
       const id = await fingerprint(file)
+      if (trash.some((b) => b.id === id)) {
+        warn(
+          t(
+            'This book is in Trash. Restore it from Backup.',
+            'هذا الكتاب في المهملات. استعده من النسخ الاحتياطي.'
+          )
+        )
+        return
+      }
       const known = books.find((b) => b.id === id)
       if (known && !target) {
+        if (staged) closePanel()
         if (wikisource && !known.wikisource) {
           const updated = { ...known, wikisource }
           save(updated)
@@ -1586,16 +1741,19 @@ function App() {
         open(known)
         return
       }
-      parsed = await makeBook(file)
-      const m = parsed.metadata
-      const cover = await thumbnail(parsed).catch(() => undefined)
+      const meta = pdf ? await (await import('./Pdf')).pdfInfo(file, id) : undefined
+      if (!meta) parsed = await makeBook(file)
+      const m = meta || parsed!.metadata
+      const cover =
+        meta?.cover || (parsed ? await thumbnail(parsed).catch(() => undefined) : undefined)
       const b: Book = {
         id,
+        format: pdf ? 'pdf' : 'epub',
         onDisk: native,
         shelf: tab === 'Library' && !shelfView ? shelf : '',
         wikisource,
         cover,
-        title: label(m.title) || file.name.slice(0, -5),
+        title: label(m.title) || file.name.replace(/\.(pdf|epub)$/i, ''),
         author: label(m.author) || 'Unknown author',
         subjects: Array.isArray(m.subject)
           ? m.subject
@@ -1613,7 +1771,7 @@ function App() {
                 known.title +
                 '” into “' +
                 target.title +
-                '”? This keeps the EPUB position, both journals and favorites. This record takes priority for conflicting details, rating and cover.',
+                '”? This keeps the reading position, both journals and favorites. This record takes priority for conflicting details, rating and cover.',
               'دمج «' +
                 known.title +
                 '» مع «' +
@@ -1659,6 +1817,7 @@ function App() {
           ].slice(0, 32),
           id,
           manual: false,
+          format: b.format,
           onDisk: known ? known.onDisk : native,
           author: target.author === 'Unknown author' ? known?.author || b.author : target.author,
           cover: target.cover || known?.cover || cover,
@@ -1738,6 +1897,7 @@ function App() {
       ])
       set((old) => [b, ...old])
       choose('All')
+      setFormat('')
       setHideFinished(false)
       showShelves(false)
       search('')
@@ -1746,7 +1906,7 @@ function App() {
       open(current)
       return true
     } catch {
-      warn('Couldn’t import this EPUB. Check the file and available storage.')
+      warn('Couldn’t import this book. Check the file and available storage.')
     } finally {
       transferring.current = false
       parsed?.destroy()
@@ -1766,6 +1926,20 @@ function App() {
           {t('Restart', 'إعادة التشغيل')}
         </button>
       </main>
+    )
+  if (active?.format === 'pdf')
+    return (
+      <Suspense fallback={<p>{t('Loading…')}</p>}>
+        <PdfReader
+          key={active.id}
+          book={active}
+          source={async () =>
+            active.onDisk ? readerSource(active.id) : (await db).get('files', active.id)
+          }
+          save={save}
+          exit={() => open(undefined)}
+        />
+      </Suspense>
     )
   if (active)
     return <Reader key={active.id} book={active} save={save} exit={() => open(undefined)} />
@@ -2017,13 +2191,13 @@ function App() {
                 <>
                   <button className="add" disabled={busy} onClick={() => picker.current?.click()}>
                     <BookOpen size={19} />
-                    {busy ? t('Working…') : t('Attach EPUB', 'إرفاق EPUB')}
+                    {busy ? t('Working…') : t('Attach EPUB or PDF', 'إرفاق EPUB أو PDF')}
                   </button>
                   <input
                     hidden
                     ref={picker}
                     type="file"
-                    accept=".epub,application/epub+zip"
+                    accept=".epub,application/epub+zip,.pdf,application/pdf"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       e.target.value = ''
@@ -2050,20 +2224,6 @@ function App() {
           </div>
         </div>
         <BookStats book={selected} />
-        <Similar key={selected.id} books={books} book={selected} show={show}>
-          {prefs().online && (
-            <Discover
-              seed={selected}
-              books={books}
-              show={(id) => {
-                show(id)
-                window.scrollTo(0, 0)
-              }}
-              read={open}
-              add={saveCatalogBook}
-            />
-          )}
-        </Similar>
       </main>
     )
   const available = books.filter((b) => !b.manual && !['Dropped', 'Finished'].includes(stateOf(b)))
@@ -2078,6 +2238,7 @@ function App() {
           .filter(
             (b) =>
               matchesBook(b, filter, shelf) &&
+              (!format || (!b.manual && (b.format || 'epub') === format)) &&
               (!hideFinished || stateOf(b) !== 'Finished') &&
               [b.title, b.author, b.isbn, ...memberships(b)]
                 .join(' ')
@@ -2198,7 +2359,7 @@ function App() {
               }}
             >
               <BookOpen />
-              {t('Import')} EPUB
+              {t('Import')} EPUB / PDF
             </button>
             <button
               onClick={() => {
@@ -2220,6 +2381,28 @@ function App() {
               <ScanBarcode />
               {t('Scan ISBN')}
             </button>
+            <button
+              onClick={() => {
+                closePanel()
+                go('Catalog')
+                window.scrollTo(0, 0)
+              }}
+            >
+              <Compass />
+              {t('Search Open Library', 'البحث في المكتبة المفتوحة')}
+            </button>
+            <Classics
+              books={books}
+              read={(b) => {
+                closePanel()
+                open(b)
+              }}
+              importBook={async (file, path, page) => {
+                const ok = await add(file, path, undefined, page)
+                if (ok) closePanel()
+                return ok
+              }}
+            />
             <button onClick={() => setPanel('create')}>
               <LibraryBig />
               {t('Create shelf')}
@@ -2228,7 +2411,12 @@ function App() {
         </Sheet>
       )}
       {data && (
-        <Sheet title="Library backup" close={() => manage(false)}>
+        <Sheet
+          title="Library backup"
+          close={() => {
+            if (!busy) manage(false)
+          }}
+        >
           <p>
             {t(
               'Includes books, shelves, notes, reading history, goals and display preferences. Store this unencrypted file privately. Restore keeps existing records and settings.',
@@ -2255,6 +2443,103 @@ function App() {
               />
             </label>
           </div>
+          {(native || fixtures) && (
+            <details className="drive-sync">
+              <summary>Google Drive · {t('Optional sync', 'مزامنة اختيارية')}</summary>
+              <p>
+                {t(
+                  'Sync manually with your private Drive app folder. Includes book details, covers, progress, shelves, notes and reading sessions. No additional encryption. Deletions stay local.',
+                  'زامن يدوياً مع مجلد التطبيق الخاص في Drive. يشمل التفاصيل والأغلفة والتقدم والرفوف والملاحظات والجلسات دون تشفير إضافي. يبقى الحذف محلياً.'
+                )}
+              </p>
+              <Toggle
+                label={t('Also upload EPUB and PDF files', 'رفع ملفات EPUB وPDF أيضاً')}
+                value={cloudFiles}
+                update={includeFiles}
+              />
+              <button disabled={busy} onClick={() => driveAction('sync')}>
+                {busy ? t('Working…') : t('Sync now', 'مزامنة الآن')}
+              </button>
+              {deviceData.getItem('drive-last') && (
+                <p>
+                  {t('Last sync', 'آخر مزامنة')} ·{' '}
+                  {new Date(Number(deviceData.getItem('drive-last'))).toLocaleString(p.language)}
+                </p>
+              )}
+              {cloudMessage && <p role="status">{cloudMessage}</p>}
+              {remote.map((b) => (
+                <button key={b.id} disabled={busy} onClick={() => driveAction(b)}>
+                  {t('Download', 'تنزيل')} · {b.title}
+                </button>
+              ))}
+              {deviceData.getItem('drive-account') && (
+                <>
+                  <button disabled={busy} onClick={() => driveAction('disconnect')}>
+                    {t('Disconnect', 'قطع الاتصال')}
+                  </button>
+                  <button disabled={busy} className="danger" onClick={() => driveAction('erase')}>
+                    {t('Delete cloud data', 'حذف البيانات السحابية')}
+                  </button>
+                </>
+              )}
+            </details>
+          )}
+          <ChoiceRow
+            label={t('Local recovery copy', 'نسخة استعادة محلية')}
+            value={schedule}
+            options={[
+              ['daily', t('Daily', 'يومي')],
+              ['weekly', t('Weekly', 'أسبوعي')],
+              ['off', t('Off', 'متوقف')]
+            ]}
+            choose={(v) => {
+              deviceData.setItem('backup-frequency', v)
+              scheduleBackup(v)
+            }}
+          />
+          <p>
+            {t(
+              'Runs when the library is open. Moving a book to Trash also saves a recovery copy.',
+              'تُحفظ النسخة عند فتح المكتبة وعند نقل كتاب إلى المهملات.'
+            )}
+          </p>
+          {!!trash.length && (
+            <details>
+              <summary>
+                {t('Trash', 'المهملات')} ({trash.length})
+              </summary>
+              {trash.map((b) => (
+                <div key={b.id}>
+                  <p dir="auto">{b.title}</p>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      commitBooks([{ ...b, trashedAt: undefined }], [...shelves, ...memberships(b)])
+                    }
+                  >
+                    {t('Restore book', 'استعادة الكتاب')}
+                  </button>{' '}
+                  <button
+                    disabled={busy}
+                    className="danger"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          t(
+                            'Permanently remove this book from Trash? Existing backup copies will remain.',
+                            'حذف نهائي من المهملات؟ ستبقى النسخ الاحتياطية.'
+                          )
+                        )
+                      )
+                        void commitBooks([], shelves, [b])
+                    }}
+                  >
+                    {t('Delete forever', 'حذف نهائي')}
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
           {recovery && (
             <button
               disabled={busy}
@@ -2308,8 +2593,13 @@ function App() {
         </header>
       ) : (
         <header>
+          {tab === 'Catalog' && (
+            <button aria-label={t('Back')} onClick={() => go('Library')}>
+              <ArrowLeft />
+            </button>
+          )}
           <h1>
-            <Leaf className="brand-leaf" aria-hidden="true" />
+            <Brand />
             {t('Interleaf')}
           </h1>
           <button
@@ -2334,7 +2624,7 @@ function App() {
             hidden
             type="file"
             ref={picker}
-            accept=".epub,application/epub+zip"
+            accept=".epub,application/epub+zip,.pdf,application/pdf"
             onChange={(e) => {
               const f = e.target.files?.[0]
               if (f) add(f)
@@ -2350,14 +2640,8 @@ function App() {
           {updates.status.version}
         </button>
       )}
-      {tab === 'Discover' ? (
-        <Discover read={open} books={books} show={show} add={saveCatalogBook}>
-          <Classics
-            books={books}
-            read={open}
-            importBook={(file, path, page) => add(file, path, undefined, page)}
-          />
-        </Discover>
+      {tab === 'Catalog' ? (
+        <Catalog read={open} books={books} show={show} add={saveCatalogBook} />
       ) : tab === 'Journal' ? (
         <>
           <Notes books={books} save={save} open={open} />
@@ -2516,6 +2800,16 @@ function App() {
                         }}
                       />
                       <ChoiceRow
+                        label={t('Format', 'الصيغة')}
+                        value={format}
+                        options={[
+                          ['', t('All')],
+                          ['epub', 'EPUB'],
+                          ['pdf', 'PDF']
+                        ]}
+                        choose={setFormat}
+                      />
+                      <ChoiceRow
                         label={t('Shelf')}
                         value={shelf}
                         options={[
@@ -2576,12 +2870,17 @@ function App() {
                       )}
 
                       {!selection &&
-                        (hideFinished || filter !== 'All' || shelf || order !== 'Recent') && (
+                        (format ||
+                          hideFinished ||
+                          filter !== 'All' ||
+                          shelf ||
+                          order !== 'Recent') && (
                           <div className="library-selection">
                             <span>
                               {[
                                 shelf,
                                 filter === 'All' ? '' : t(filter),
+                                format.toUpperCase(),
                                 hideFinished ? hideLabel : '',
                                 order === 'Recent' ? '' : t(order)
                               ]
@@ -2662,7 +2961,7 @@ function App() {
                                   : filter === 'Reading'
                                     ? 'Open a book to start reading.'
                                     : filter === 'Imported'
-                                      ? 'Import an EPUB to add it here.'
+                                      ? 'Import an EPUB or PDF to add it here.'
                                       : filter !== 'All'
                                         ? t('No books marked “', 'لا توجد كتب بحالة «') +
                                           t(filter) +
@@ -2714,13 +3013,12 @@ function App() {
             [
               ['Home', House],
               ['Library', LibraryBig],
-              ['Discover', Compass],
               ['Journal', NotebookPen]
             ] as const
           ).map(([name, Icon]) => (
             <button
               key={name}
-              aria-current={tab === name ? 'page' : undefined}
+              aria-current={(tab === 'Catalog' ? 'Library' : tab) === name ? 'page' : undefined}
               onClick={() => {
                 go(name)
                 showShelves(false)

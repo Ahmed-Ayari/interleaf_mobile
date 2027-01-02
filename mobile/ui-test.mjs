@@ -68,10 +68,10 @@ try {
   await checkField(page.locator('dialog select'), true)
   await snap('manual')
   await tap('Close')
-  await tap('Discover')
+  for (const name of ['Library', 'Add', 'Search Open Library']) await tap(name)
   await page.getByLabel('Catalogue search').tap()
   await checkField(page.getByLabel('Catalogue search'))
-  await snap('discover')
+  await snap('catalog')
   await page.route('https://openlibrary.org/**', async (route) => {
     const old = new URL(route.request().url()).searchParams.get('q') === 'first'
     if (old) await new Promise((resolve) => setTimeout(resolve, 250))

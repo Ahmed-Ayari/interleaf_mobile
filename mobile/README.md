@@ -14,15 +14,23 @@ The remote dependency is the same pinned Foliate tarball used by desktop. The An
 
 For browser development run `npm.cmd run dev`. Run `npm.cmd test` with Chrome installed. It tests the empty production library and builds a separate preview under `.cache/test-dist` for tests that need sample EPUBs. The smoke test imports a local sample through the file chooser, advances a page, reloads, checks restored progress and returns to the imported collection.
 
+## 1.4 beta
+
+See [beta behavior and verification](../docs/android-1.4.0-plan.md). The PDF reader uses PDF.js with bundled fonts and CMaps. Text search, highlighting and dictionary lookup require a text layer. Image-only scans have no OCR.
+
+Dictionary packs are fetched on demand from the main branch. Publish the three files in `mobile/dictionaries` before testing live downloads. The client checks the SHA-256 digest of each download before importing it. For local testing, dictionary-test.mjs serves the files from disk.
+
+The derived word lists are released under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Sources are [Simple English Wiktionary](https://simple.wiktionary.org/) and [English Wiktionary](https://en.wiktionary.org/) contributors via [Kaikki](https://kaikki.org/). The build script normalizes headwords, selects short English glosses, drops duplicates and compresses the result. Run node dictionary-build.mjs with the Simple English compressed JSONL extract, or supply an uncompressed [Arabic](https://kaikki.org/dictionary/Arabic/) or [French](https://kaikki.org/dictionary/French/) JSONL file and the second argument ar or fr.
+
 ## Data and limitations
 
-Android stores reading records, ratings and journal entries in native SQLite. The first launch imports existing IndexedDB records without deleting them. New Android imports are written to private device files. Existing and restored EPUBs and cover images use IndexedDB. Android migrates settings, daily goals and reading time from WebView storage to SQLite. The browser preview uses localStorage for these values. The browser preview keeps reading records in IndexedDB. Clearing app data or uninstalling removes imports and progress. Keep original EPUB files elsewhere. Browser and Android libraries are independent. Library → Backup creates a mobile-only .interleaf archive. Restore adds missing books without overwriting existing records. The device also stores one recovery snapshot when the library is opened or changed after 24 hours, and before deleting a book. This unencrypted snapshot may contain deleted items and is lost on uninstall. Export a separate copy before changing phones. The desktop backup format is different. There is no account or cloud sync. Discover offers unread titles offline and sends submitted catalogue searches to Open Library.
+Android stores reading records, ratings and journal entries in native SQLite. The first launch imports existing IndexedDB records without deleting them. New Android imports are written to private device files. Existing and restored EPUBs and cover images use IndexedDB. Android migrates settings, daily goals and reading time from WebView storage to SQLite. The browser preview uses localStorage for these values. The browser preview keeps reading records in IndexedDB. Clearing app data or uninstalling removes imports and progress. Keep original EPUB files elsewhere. Browser and Android libraries are independent. Library → Backup creates a mobile-only .interleaf archive. Restore adds missing books without overwriting existing records. The device also stores one recovery snapshot when the library is opened or changed after 24 hours, and before deleting a book. This unencrypted snapshot may contain deleted items and is lost on uninstall. Export a separate copy before changing phones. The desktop backup format is different. There is no account or cloud sync. Search Open Library sends submitted queries directly to Open Library.
 
 In a reflowable EPUB, tap **Aa → Page layout** on a wide landscape screen. **Auto** uses two pages when the reading area is at least 900 CSS pixels wide and both columns can fit the selected text size. Choose **One page** or **Two pages** to override it. Narrow windows and portrait use one page until the spread fits again. A short chapter can end before the second column.
 
-Use trusted DRM-free EPUBs up to 300 MiB. Duplicate detection hashes one MiB at a time. When reopening native EPUBs of at least 16 MiB, the reader requests only the ZIP ranges it needs in chunks up to 768 KiB. Large imports and backups still require free memory and storage. Use the Android file manager’s Open with action for files served as application/epub+zip. For printed books, choose Add manually → Scan ISBN and center the barcode in the live preview. Interleaf checks the EAN-13 checksum and accepts book prefixes 978 and 979. The preview stops after detection or cancellation. Frames stay in memory on the device. Manual entry works without camera permission. Saved marks a book as a favorite. The reader notebook saves page locations and optional notes in Journal. Tap a journal entry to revisit that passage. Night mode and font size persist locally. Tap the reading area to hide or show controls. Android Back returns to the originating tab, clears search or returns Home, then minimizes the app.
+Use trusted DRM-free EPUBs and PDFs up to 300 MiB. Duplicate detection hashes one MiB at a time. When reopening native EPUBs of at least 16 MiB, the reader requests only the ZIP ranges it needs in chunks up to 768 KiB. Large imports and backups still require free memory and storage. Use the Android file manager’s Open with action for files served as application/epub+zip or application/pdf. For printed books, choose Add manually → Scan ISBN and center the barcode in the live preview. Interleaf checks the EAN-13 checksum and accepts book prefixes 978 and 979. The preview stops after detection or cancellation. Frames stay in memory on the device. Manual entry works without camera permission. Saved marks a book as a favorite. The reader notebook saves page locations and optional notes in Journal. Tap a journal entry to revisit that passage. Night mode and font size persist locally. Tap the reading area to hide or show controls. Android Back returns to the originating tab, clears search or returns Home, then minimizes the app.
 
-The smoke test also checks favorites, duplicate import, journal persistence and night mode. It exercises details, ratings, highlight selection, goal changes and the Discover screen without submitting network requests. Tap Today’s reading to see the last seven days and adjust the 15-minute default. Time counts while the reader is visible, with a three-minute idle limit.
+The smoke test also checks favorites, duplicate import, journal persistence and night mode. It exercises details, ratings, highlight selection, goal changes and the Open Library screen without submitting network requests. Tap Today’s reading to see the last seven days and adjust the 15-minute default. Time counts while the reader is visible, with a three-minute idle limit.
 
 ## Page turns
 
@@ -42,13 +50,13 @@ Daily reminders default to off. On Android, test permission denial, enabling, re
 
 Run `npm.cmd run build` then `npm.cmd test` with Chrome installed to run the reader, library, UI and settings suites.
 
-## Discovery and reading reports
+## Catalog search and reading reports
 
-Discover prioritizes saved unread books and matches shelves or authors from saved, finished and highly rated books. Book details also lists related titles. Ranking runs locally. Open Library results save as manual records. Matching titles and authors link to the existing record.
+Library → Add → Search Open Library lets readers save metadata without importing a file. Matching editions link to existing books.
 
 Expand Today’s reading on Home and tap Reading report. Select a day for its duration or browse earlier months. Filled days use the current daily goal. Each calendar year has its own hour target, initially 50 hours. CSV export contains monthly totals in seconds and active days for the displayed year. Untracked periods contribute zero.
 
-The discovery suite uses a simulated Open Library response and a fixed date to check persistence, ranking, calendar boundaries and CSV totals.
+The discovery suite uses a simulated Open Library response and a fixed date to check persistence, duplicate detection, calendar boundaries and CSV totals.
 
 ## Release preparation
 
@@ -82,14 +90,14 @@ Android 15 emulator testing with WebView 124 exposed an IndexedDB InvalidBlob er
 
 Before changing signing identities, export the library outside the installation. Check the backup on another installation before removing the original. Manual archives include tracked time, reading goals, display preferences and reader settings. Restore fills in missing keys and keeps existing settings. Custom fonts, device permissions, reminders and privacy switches stay on the device. Automatic recovery snapshots contain the library only.
 
-## Attaching an EPUB in the development build
+## Attaching an EPUB or PDF in the development build
 
-Open a saved catalog or manual record and choose **Attach EPUB**. Confirm the selected book. If the same file already exists, the app asks before merging. The selected record takes priority for conflicting metadata, rating and cover. Both journals, favorites and the existing EPUB position are kept. A recovery copy is made before merging.
+Open a saved catalog or manual record and choose **Attach EPUB or PDF**. Confirm the selected book. If the same file already exists, the app asks before merging. The selected record takes priority for conflicting metadata, rating and cover. Both journals, favorites and the existing EPUB position are kept. A recovery copy is made before merging.
 
-## Recommendations in the development build
+## Android catalog downloads
 
-Discover ranks unread titles locally using favorites, finished books, ratings, authors, shelves and available subjects. New EPUB imports contribute embedded subjects when present. Open **Find similar books** in a book’s details and select an author or genre to search Open Library. **Not interested** hides a work from future recommendations. **Show hidden suggestions** clears those exclusions. Direct searches remain independent. Disable online lookups in Settings to keep only local recommendations.
+Under Library → Add → More sources, open Project Gutenberg to browse and search, or connect an OPDS 1 catalog with a public HTTPS feed address. Only compatible entries appear. Use a feed without a password or token. Remove a saved catalog with its trash button. Downloaded books stay in the library.
 
-## Google Books service
+The reader accepts UTF-8 Atom feeds up to 2 MiB and direct EPUB and PDF acquisitions up to 32 MiB. Navigation and downloads stay on the feed origin, including up to three HTTPS redirects. Generic URL imports do not follow redirects. OPDS 2 JSON, authenticated feeds and third-party download hosts are not supported.
 
-The optional Google Books fallback uses the Node.js function in [books-proxy](books-proxy/api/books.mjs). Deploy only that directory to Vercel. Set GOOGLE_BOOKS_API_KEY as a sensitive production variable. Do not put it in client code or public environment variables. Rebuild with the new hostname in catalog.ts and index.html if changing providers. The function limits each instance to 8 requests per IP and 40 total per minute. These counters reset on cold starts and do not enforce a global quota. Monitor usage in the provider console. Google attribution uses the [official graphic](https://developers.google.com/books/branding).
+The browser test in opds-test.mjs uses a mock Capacitor network bridge and a generated EPUB. Native URL tests run under :app:testDebugUnitTest.

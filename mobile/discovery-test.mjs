@@ -50,29 +50,25 @@ try {
     })
   )
   const search = async () => {
-    await tap('Discover')
+    for (const name of ['Library', 'Add', 'Search Open Library']) await tap(name)
     await page.getByLabel('Catalogue search').fill('new')
     await tap('Search')
   }
   await search()
   await tap('Add to Want to read')
   await tap('View in library')
-  await page.getByRole('heading', { name: 'Similar books', exact: true }).waitFor()
-  assert.equal(await page.locator('.suggest-topics').count(), 0)
-  await tap('Find more')
-  await page.locator('.suggest-topics').waitFor()
-  assert.equal(await page.getByRole('heading', { name: /similar books/i }).count(), 1)
+  assert.equal(await page.getByRole('heading', { name: 'Similar books' }).count(), 0)
   await tap('Favorite')
   await page.reload()
   await search()
   await page.getByText('View in library').waitFor()
   assert.equal(await page.getByText('Picked for you').count(), 0)
   await page.getByLabel('Catalogue search').fill('')
-  await page.getByText('Picked for you').waitFor()
-  assert.equal(await page.locator('.entry strong').first().textContent(), 'A new leaf')
-  await page.screenshot({ path: 'dist/picks.png' })
+  assert.equal(await page.locator('.catalogue-result').count(), 0)
+  await tap('Back')
+  await page.getByLabel('Search library').waitFor()
   console.log(
-    'PASS catalogue save, duplicate detection, local ranking, similar books, calendar, annual progress and CSV'
+    'PASS catalogue save, duplicate detection, library return, calendar, annual progress and CSV'
   )
 } finally {
   await browser.close()

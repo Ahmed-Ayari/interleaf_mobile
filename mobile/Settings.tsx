@@ -1,3 +1,5 @@
+import { Brand } from './Brand'
+import { Dictionaries } from './Dictionary'
 import { deviceData } from './deviceData'
 import { homeOptions } from './shelves'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -9,7 +11,6 @@ import {
   ChevronRight,
   HardDrive,
   House,
-  Leaf,
   Monitor,
   Moon,
   Palette,
@@ -214,8 +215,8 @@ export function Guide({ close }: { close: () => void }) {
     [
       t('Your first book', 'كتابك الأول'),
       t(
-        'Import a DRM-free EPUB or add a book manually. Your library stays on this device.',
-        'استورد كتاب EPUB غير محمي أو أضف كتابًا يدويًا. تبقى مكتبتك على هذا الجهاز.'
+        'Import a DRM-free EPUB or PDF, or add a book manually. Sync is optional.',
+        'استورد كتاب EPUB أو PDF غير محمي أو أضف كتابًا يدويًا. المزامنة اختيارية.'
       )
     ],
     [
@@ -239,7 +240,7 @@ export function Guide({ close }: { close: () => void }) {
         <X size={18} />
       </button>
       <small>
-        <Leaf className="brand-leaf" size={16} aria-hidden="true" />
+        <Brand size={16} />
         {t('GET STARTED', 'ابدأ هنا')} · {step + 1} / 3
       </small>
       <h2>{tips[step][0]}</h2>
@@ -416,6 +417,9 @@ export function Settings({
             )}
         </p>
       </Group>
+      <Group icon={<BookOpen />} title={t('Dictionaries', 'القواميس')}>
+        <Dictionaries />
+      </Group>
       <Reminders p={p} />
       <Group icon={<Shield />} title={t('Privacy', 'الخصوصية')}>
         <Toggle
@@ -430,8 +434,8 @@ export function Settings({
         />
         <p>
           {t(
-            'Open Library receives searches, ISBNs, authors and topics you choose. Google Books searches use Vercel. Covers load from the catalog providers and Internet Archive. Free classics uses Wikisource. Define opens the selected text in Wiktionary.',
-            'تستقبل المكتبة المفتوحة البحث والرقم الدولي وأسماء المؤلفين والمواضيع التي تختارها وتُحمّل الأغلفة من مصادر الكتب وأرشيف الإنترنت. يستخدم بحث Google Books خدمة Vercel والكتب المجانية من ويكي مصدر. يفتح التعريف النص المحدد في ويكاموس.'
+            'Open Library receives searches and ISBNs. Covers load from Open Library and Internet Archive. Free classics uses Wikisource. Define works offline after downloading the dictionary from GitHub. Only an explicit Wiktionary search sends the word online.',
+            'تستقبل المكتبة المفتوحة البحث والرقم الدولي. تأتي الأغلفة من المكتبة المفتوحة وأرشيف الإنترنت والكتب المجانية من ويكي مصدر. يعمل القاموس محليًا بعد تنزيله من GitHub. لا تُرسل الكلمة إلا عند اختيار البحث في ويكاموس.'
           )}
         </p>
       </Group>

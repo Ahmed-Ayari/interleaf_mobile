@@ -58,7 +58,7 @@ try {
   await snap('dark-home')
   await tap('Library')
   await snap('dark-library')
-  await tap('Discover')
+  for (const name of ['Library', 'Add', 'Search Open Library']) await tap(name)
   await page.getByText(/Online lookups are off/).waitFor()
   assert.equal(await page.locator('.search-field').count(), 0)
   await tap('Settings')

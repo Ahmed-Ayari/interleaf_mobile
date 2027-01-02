@@ -57,12 +57,12 @@ h2,
   letter-spacing: -1px;
 }
 main .brand-leaf {
-  color: #087d43;
-  fill: #80d940;
+  color: #103b30;
+  fill: currentColor;
+  flex: none;
 }
 [data-mode='dark'] main .brand-leaf {
-  color: #90e85c;
-  fill: #007b3c;
+  color: #f5f1e8;
 }
 .add,
 nav button[aria-pressed='true'] {
@@ -1454,4 +1454,48 @@ article[data-immersive] > header {
 article[data-immersive] > footer {
   bottom: var(--reader-bottom);
   border-top: 1px solid var(--line);
+}
+
+.dictionary,
+.sheet .dictionary,
+.sheet .dictionary > div {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.dictionary small {
+  color: inherit;
+  letter-spacing: normal;
+  font-weight: 400;
+  line-height: 1.6;
+  display: block;
+  margin-block: 12px;
+  font-size: 12px;
+}
+.dictionary a,
+article dialog.tools a {
+  color: inherit;
+  text-decoration: underline;
+}
+article dialog.tools .dictionary p {
+  display: block;
+  text-align: start;
+  font-size: 16px;
+}
+article .dictionary button.pref-line {
+  color: inherit;
+  min-height: 48px;
+  font-weight: 600;
+}
+article .palette .define {
+  border-radius: 12px;
+  padding-inline: 4px;
+}
+article dialog.tools > a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+article dialog.tools > strong {
+  overflow-wrap: anywhere;
 }

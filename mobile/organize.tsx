@@ -14,7 +14,13 @@ export function stateOf(b: Book) {
   return b.status || (b.cfi ? 'Reading' : statuses[0])
 }
 export function bookFormat(b: Book) {
-  return b.manual ? t('Record', 'سجل') : b.id.length === 1 ? t('SHORT READ') : 'EPUB'
+  return b.manual
+    ? t('Record', 'سجل')
+    : b.id.length === 1
+      ? t('SHORT READ')
+      : b.format === 'pdf'
+        ? 'PDF'
+        : 'EPUB'
 }
 export function bookProgress(b: Book) {
   if (stateOf(b) === 'Want to read') return 0

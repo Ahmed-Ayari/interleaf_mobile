@@ -53,7 +53,7 @@ try {
       await summary.tap()
     }
     await page.locator('header button').first().tap()
-    for (const i of [1, 2, 3, 0]) {
+    for (const i of [1, 2, 0]) {
       await page.locator('.dock button').nth(i).tap()
       await page
         .locator('.dock button')
@@ -62,6 +62,28 @@ try {
           if (el.getAttribute('aria-current') !== 'page') throw Error('Tab did not activate')
         })
       await check('tab ' + i)
+    }
+    if (width === 320) {
+      // Exercise native-only controls without making a real download.
+      await page.evaluate(() => {
+        window.Capacitor.isNativePlatform = () => true
+      })
+      const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
+      await tap('Library')
+      await tap('Add')
+      await tap('More sources')
+      await page.getByText('Import from URL', { exact: true }).tap()
+      const link = page.getByLabel('EPUB or PDF link')
+      await link.fill('http://example.org/file.epub')
+      await tap('Download book')
+      await page.getByRole('alert').waitFor()
+      await link.fill('https://example.org/file.epub')
+      assert.equal(await page.getByRole('alert').count(), 0)
+      await page.getByText('Free classics').tap()
+      await page.getByText('Pride and Prejudice').waitFor()
+      await check('More sources')
+      await page.reload()
+      await page.locator('.hero').waitFor()
     }
     const toggle = page.locator('.activity button').first()
     assert.equal(await toggle.locator('.lucide-chevron-right').count(), 1)

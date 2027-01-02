@@ -89,7 +89,7 @@ try {
   assert.equal(await hideCompleted.isChecked(), false)
   await page.getByRole('dialog').getByRole('button', { name: 'Reset filters' }).click()
   await tile.click()
-  await page.locator('.book-stats summary').click()
+  await page.locator('.book-stats > summary').click()
   await page
     .locator('.book-stats')
     .getByText(/Finished/)

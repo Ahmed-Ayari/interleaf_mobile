@@ -652,7 +652,7 @@ article[data-spread] .pages::after {
       serif;
   }
   main.preferences,
-  main[data-tab='Discover'],
+  main[data-tab='Catalog'],
   main[data-tab='Journal'] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -660,7 +660,7 @@ article[data-spread] .pages::after {
     align-items: start;
     align-content: start;
   }
-  main:is(.preferences, [data-tab='Discover'], [data-tab='Journal'])
+  main:is(.preferences, [data-tab='Catalog'], [data-tab='Journal'])
     > :not(.pref-group, .entry, .catalogue-result, .review, .note-row) {
     grid-column: 1/-1;
   }
@@ -1029,75 +1029,7 @@ main dialog.sheet .synopsis .formatted {
   text-align: start;
 }
 
-.suggest-topics {
-  text-align: start;
-  margin-bottom: 18px;
-}
-.suggest-topics > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.suggest-topics p,
-.match-reason {
-  color: var(--sub);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-main .suggest-topics button {
-  min-height: 48px;
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  padding: 8px 15px;
-  background: var(--panel);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-  max-width: 100%;
-}
-main .suggest-topics button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
-}
-main .catalog-grid .hide-suggestion,
-main .suggest-topics .reset-suggestions {
-  min-height: 48px;
-  font-size: 0.86rem;
-  color: var(--sub);
-  background: transparent;
-  border: none;
-  padding: 6px;
-}
-main .catalog-grid .hide-suggestion {
-  margin-top: -8px;
-}
-main.detail .catalog-grid .collect {
-  margin-top: auto;
-}
-main.detail .catalog-grid .catalogue-result {
-  background: transparent;
-}
-main.detail .catalog-preview .catalog-thumb {
-  margin: 0;
-}
-main.detail .suggest-topics h3 {
-  border-color: var(--line);
-}
-
-main .suggest-topics p {
-  margin: 8px 0 12px;
-}
-main .suggest-topics + p:empty {
-  display: none;
-}
-main .catalog-grid .match-reason {
-  letter-spacing: normal;
-  line-height: 1.4;
-  font-weight: 500;
-  text-align: start;
-}
-
-main .free-catalog,
-main .classics-list button {
+main .classics-list .classic-row > button {
   display: flex;
   gap: 10px;
   justify-content: center;
@@ -1108,10 +1040,6 @@ main .classics-list button {
   border-radius: 14px;
   padding: 10px 14px;
   font-weight: 600;
-}
-main .free-catalog {
-  width: 100%;
-  margin-block: 18px;
 }
 main dialog.sheet:has(.classics-list) {
   background: var(--panel);
@@ -1143,35 +1071,7 @@ main .classic-row span {
   width: 100%;
 }
 
-.books-fallback {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  margin-block: 12px;
-}
-.books-fallback img {
-  width: 62px;
-  height: 30px;
-  background: white;
-}
-main .books-fallback button,
-.books-link {
-  color: var(--accent);
-  text-decoration: underline;
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.9rem;
-}
-.books-fallback small {
-  width: 100%;
-  color: var(--sub);
-  letter-spacing: normal;
-  font-size: 0.8rem;
-}
-
-main[data-tab='Discover'] > p[role='status']:empty {
+main[data-tab='Catalog'] > p[role='status']:empty {
   display: none;
 }
 /* Library controls and editable sheets share the existing theme tokens. */
@@ -1693,7 +1593,6 @@ main .pref-group {
   margin-block: 10px;
 }
 main .pref-group > summary,
-.suggest-topics > summary,
 article .type summary {
   display: flex;
   align-items: center;
@@ -1701,7 +1600,7 @@ article .type summary {
   margin: 0;
   list-style: none;
 }
-:is(.pref-group, .suggest-topics, .type details) > summary::-webkit-details-marker {
+:is(.pref-group, .type details) > summary::-webkit-details-marker {
   display: none;
 }
 summary .group-arrow {
@@ -1717,7 +1616,6 @@ main .pref-group[open] {
   padding-bottom: 16px;
 }
 .pref-group > summary,
-.suggest-topics > summary,
 article .type summary {
   cursor: pointer;
   min-height: 48px;
@@ -1727,9 +1625,6 @@ article .type summary {
 }
 article .type summary {
   border-top: 1px solid var(--line);
-}
-main .suggest-topics > summary {
-  color: var(--accent);
 }
 main .library-toolbar button:not([aria-pressed='true']) {
   background: transparent;
@@ -1743,4 +1638,115 @@ main[data-tab='Library'] > .search-field {
 }
 article .type :is(select, input[type='range']) {
   min-height: 48px;
+}
+
+main .opds {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+main .opds .source-row {
+  display: flex;
+  align-items: center;
+}
+main .opds .source-row button:first-child {
+  flex: 1;
+  flex-direction: column;
+  align-items: start;
+}
+main .opds button:not(.search-action, .clear-search) {
+  text-align: start;
+  justify-content: space-between;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 0;
+}
+main .opds > button,
+main .opds .classic-row > button {
+  width: 100%;
+}
+main .opds .search-field .search-action:enabled {
+  background: var(--brand);
+  color: white;
+}
+[data-mode='dark'][data-accent='Black'] main .opds .search-field .search-action:enabled {
+  background: white;
+  color: black;
+}
+main .opds .classic-row > button.opds-row {
+  background: transparent;
+  padding: 6px 0;
+}
+main .opds .classic-row > button:not(.opds-row) {
+  margin-block-start: 8px;
+  justify-content: center;
+}
+main .opds .opds-row small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 4px;
+}
+main .opds button bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+main .opds button svg {
+  flex: none;
+}
+main .opds small {
+  color: var(--sub);
+  letter-spacing: normal;
+}
+main .opds .classic-row {
+  padding-block: 8px;
+}
+main .opds .classic-row > span {
+  display: block;
+  color: var(--sub);
+  font-size: 14px;
+}
+main .opds p[role='alert'] {
+  color: var(--ink);
+}
+main .opds form {
+  display: block;
+  margin: 12px 0;
+}
+main .classics-list details > summary {
+  cursor: pointer;
+  line-height: 1.5;
+  padding-block: 12px;
+  font-weight: 600;
+}
+main .classics-list details.classic-row {
+  display: revert;
+  padding-block: 0;
+}
+
+.dictionary-options {
+  display: flex;
+  gap: 4px;
+  margin-block: 10px;
+}
+.dictionary-options button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 14px;
+}
+.dictionary-options [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.drive-sync summary,
+.drive-sync button {
+  display: block;
+  min-height: 46px;
+  padding-block: 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.drive-sync summary {
+  display: list-item;
+  cursor: pointer;
 }

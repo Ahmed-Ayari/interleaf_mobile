@@ -2636,8 +2636,8 @@ function App() {
             <h3 dir="auto">{conflict.local.title}</h3>
             <p>
               {t(
-                'Both copies changed. Choose which edits to keep where they conflict. Other notes will be merged.',
-                'تغيّرت النسختان. اختر التعديلات التي تريد الاحتفاظ بها عند التعارض. ستُدمج الملاحظات الأخرى.'
+                'Choose which edits to keep. Other notes will be merged.',
+                'اختر التعديلات التي تريد الاحتفاظ بها. ستُدمج الملاحظات الأخرى.'
               )}
             </p>
             {[conflict.local, conflict.remote].map((book, i) => (
@@ -2650,8 +2650,10 @@ function App() {
                 </bdi>
                 {book.positionAt && (
                   <small>
-                    {t('Reading position', 'موضع القراءة')} ·{' '}
-                    {new Date(book.positionAt).toLocaleString(p.language)}
+                    {new Date(book.positionAt).toLocaleString(p.language, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short'
+                    })}
                   </small>
                 )}
               </button>

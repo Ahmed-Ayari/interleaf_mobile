@@ -61,6 +61,15 @@ async function device(seed) {
     await done.or(panel).waitFor()
     if (await panel.isVisible()) {
       assert.equal(await panel.getByRole('textbox').count(), 0)
+      const choices = panel.locator('.sync-choices button:not(.sync-cancel)')
+      const [local, remote] = await choices.evaluateAll((buttons) =>
+        buttons.map((button) => button.getBoundingClientRect().toJSON())
+      )
+      assert.equal(local.width, remote.width)
+      assert.equal(local.height, remote.height)
+      assert.equal(local.x, remote.x)
+      assert.ok(remote.top >= local.bottom, 'sync choices stack vertically')
+      assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
       conflicts.push(await panel.innerText())
       await panel.getByRole('button', { name: new RegExp('^' + choice) }).click()
       await done.waitFor()

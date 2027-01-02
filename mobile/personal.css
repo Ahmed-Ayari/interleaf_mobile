@@ -2150,6 +2150,8 @@ main .catalog-browser .edition-info .summary-toggle {
 
 main dialog.sheet .sync-choices {
   display: grid;
+  grid-template-rows: auto auto 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 main .sync-choices h3 {
@@ -2162,7 +2164,9 @@ main dialog.sheet .sync-choices p {
 }
 main dialog.sheet .sync-choices button {
   display: grid;
-  grid-template-columns: 1fr auto;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   text-align: start;
@@ -2173,7 +2177,11 @@ main dialog.sheet .sync-choices button {
   border-radius: 14px;
   font-size: 1rem;
 }
-main .sync-choices small {
+main dialog.sheet .sync-choices small {
+  color: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.4;
   grid-column: 1/-1;
   font-size: 0.9rem;
 }

@@ -39,12 +39,8 @@ async function device(seed) {
   const p = await browser.newPage({ viewport: { width: 380, height: 760 } })
   p.setDefaultTimeout(6000)
   const conflicts = []
-  let choice = null
-  p.on('dialog', (dialog) => {
-    if (dialog.type() !== 'prompt') return dialog.accept()
-    conflicts.push(dialog.message())
-    return choice ? dialog.accept(choice) : dialog.dismiss()
-  })
+  let choice = 'Cancel'
+  p.on('dialog', (dialog) => dialog.accept())
   p.on('pageerror', (e) => console.error(e))
   await p.route('https://www.googleapis.com/**', route)
   await p.goto(server.resolvedUrls.local[0])
@@ -60,7 +56,15 @@ async function device(seed) {
   const status = () => p.locator('.drive-sync [role=status]').innerText()
   async function sync() {
     await tap('Sync now')
-    await p.getByRole('button', { name: 'Sync now', exact: true }).waitFor()
+    const done = p.getByRole('button', { name: 'Sync now', exact: true })
+    const panel = p.getByRole('dialog', { name: 'Choose a copy' })
+    await done.or(panel).waitFor()
+    if (await panel.isVisible()) {
+      assert.equal(await panel.getByRole('textbox').count(), 0)
+      conflicts.push(await panel.innerText())
+      await panel.getByRole('button', { name: new RegExp('^' + choice) }).click()
+      await done.waitFor()
+    }
     return status()
   }
   async function position(fraction, stamp, note) {
@@ -151,9 +155,17 @@ try {
   assert.equal(serial, beforeCancel)
   assert.equal(await b.position(), 0.4)
   assert.match(b.conflicts[0], /40%.*60%/s)
-  b.choose('2')
+  b.choose('Google Drive')
   assert.match(await b.sync(), /Synced/)
   assert.equal(await b.position(), 0.6)
+  await a.position(0.5)
+  await b.position(0.3)
+  assert.match(await a.sync(), /Synced/)
+  b.choose('This device')
+  assert.match(await b.sync(), /Synced/)
+  assert.equal(await b.position(), 0.3)
+  assert.match(await a.sync(), /Synced/)
+  assert.equal(await a.position(), 0.3)
   console.log('PASS restart, deliberate rereading, conflicting progress, cancel and retry')
   await b.p.getByRole('switch', { name: 'Automatic sync', exact: true }).check()
   await a.position(0.85, 100, 'note A')

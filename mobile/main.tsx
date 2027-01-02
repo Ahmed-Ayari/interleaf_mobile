@@ -1201,6 +1201,24 @@ function App() {
   const [auto, setAuto] = useState(deviceData.getItem('drive-auto') === '1')
   const [trashScreen, showTrash] = useState(false),
     [downloads, setDownloads] = useState(false)
+  const [conflict, setConflict] = useState<{
+    local: Book
+    remote: Book
+    finish: (book?: Book) => void
+  }>()
+  function chooseCopy(local: Book, remote: Book) {
+    return new Promise<Book>((resolve, reject) => {
+      setConflict({
+        local,
+        remote,
+        finish(book) {
+          setConflict(undefined)
+          if (book) resolve(book)
+          else reject(Error('cancel'))
+        }
+      })
+    })
+  }
   const [syncScreen, showSync] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [wake, refreshDrive] = useState(0)
@@ -1283,6 +1301,7 @@ function App() {
             if (!(await commitBooks(updates, names, [], true))) throw Error('storage')
           },
           (await d.get('files', 'drive-base')) || [],
+          chooseCopy,
           silent,
           () =>
             !silent ||
@@ -1384,7 +1403,7 @@ function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const listener = Android.addListener('backButton', () => {
-      if (transferring.current) return
+      if (transferring.current && !document.querySelector('dialog[open] .sync-choices')) return
       const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
       if (modal) {
         dismissDialog(modal)
@@ -2607,7 +2626,43 @@ function App() {
           </div>
         </Sheet>
       )}
-      {data && (
+      {conflict && (
+        <Sheet
+          key="choose-sync"
+          title={t('Choose a copy', 'اختر نسخة')}
+          close={() => conflict.finish()}
+        >
+          <section className="sync-choices">
+            <h3 dir="auto">{conflict.local.title}</h3>
+            <p>
+              {t(
+                'Both copies changed. Choose which edits to keep where they conflict. Other notes will be merged.',
+                'تغيّرت النسختان. اختر التعديلات التي تريد الاحتفاظ بها عند التعارض. ستُدمج الملاحظات الأخرى.'
+              )}
+            </p>
+            {[conflict.local, conflict.remote].map((book, i) => (
+              <button key={i} onClick={() => conflict.finish(book)}>
+                <strong>
+                  {i ? t('Google Drive', 'Google Drive') : t('This device', 'هذا الجهاز')}
+                </strong>
+                <bdi>
+                  {book.status === 'Finished' ? 100 : Math.round((book.fraction || 0) * 100)}%
+                </bdi>
+                {book.positionAt && (
+                  <small>
+                    {t('Reading position', 'موضع القراءة')} ·{' '}
+                    {new Date(book.positionAt).toLocaleString(p.language)}
+                  </small>
+                )}
+              </button>
+            ))}
+            <button className="sync-cancel" onClick={() => conflict.finish()}>
+              {t('Cancel')}
+            </button>
+          </section>
+        </Sheet>
+      )}
+      {data && !conflict && (
         <Sheet
           title={
             trashScreen

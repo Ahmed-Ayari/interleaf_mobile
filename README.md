@@ -2,13 +2,11 @@
 
 # Interleaf for Android
 
-Interleaf is an offline-first EPUB reader and reading journal for Android 7.0 and later.
+Interleaf is an offline-first EPUB and PDF reader and reading journal for Android 7.0 and later.
 Import your own books, pick up where you left off, and keep notes alongside the passages
 that inspired them. Your library stays on your device. No account or desktop app is required.
 
-[Try Android 1.4 Beta 2](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.4.0-beta.2) for PDF support, optional automatic Drive sync, offline dictionaries and book suggestions in Discover. Back up your library before installing. The stable Android download is still 1.3.2.
-
-**[Download Interleaf 1.3.2 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.3.2/Interleaf-1.3.2.apk)** · [Release notes](mobile/RELEASE-1.3.2.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
+**[Download Interleaf 1.4.0 for Android](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/download/android-v1.4.0/Interleaf-1.4.0.apk)** · [Release notes](mobile/RELEASE-1.4.0.md) · [Privacy](mobile/PRIVACY.md) · [Build guide](mobile/README.md) · [Project progress](INTERLEAF_ANDROID.md)
 
 <p align="center">
   <img src="docs/screenshots/android/start.png" width="30%" alt="Home with a featured book, reading goal and first-book guide">
@@ -35,9 +33,9 @@ Screenshots use test books. New libraries start empty.
 
 ## Start reading
 
-Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.3.2). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
+Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/interleaf_mobile/releases/tag/android-v1.4.0). If you already use a debug build, [back up your library first](#back-up-before-switching-builds).
 
-1. New libraries start empty. Tap **Import** to choose a DRM-free EPUB up to 300 MiB.
+1. New libraries start empty. Tap **Import file** to choose a DRM-free EPUB or PDF up to 300 MiB.
 2. Swipe to turn pages. Tap the page to show controls, then **Aa** to adjust the font,
    spacing, paper color and page-turn animation.
 3. Select a passage to highlight it or add a note. Tap its **Journal** entry to return to the page.
@@ -45,7 +43,7 @@ Install the signed APK from [GitHub Releases](https://github.com/Ahmed-Ayari/int
 ## Explore your library
 
 - **Library** organizes books by shelf, status, rating and favorites. Add print books manually or tap **Scan ISBN** and center the printed barcode in the live camera guide. The number fills in automatically. Deleting a book removes its local copy, notes and review. A recovery snapshot may retain a copy.
-- Open Library search saves book details. Import an EPUB separately to read the book.
+- Open Library search saves book details. Import an EPUB or PDF separately to read the book.
 - **Journal** collects highlights, notes and reviews. Search by tag, export Markdown or share a passage as a quote image.
 - **Home → Today’s reading → Reading report** shows a calendar and yearly reading goal. Export monthly totals as CSV.
 - **Settings** controls appearance, custom fonts, home sections, reminders, reading-time tracking and online lookups. The Arabic interface supports right-to-left layouts, localized journal exports and right-aligned quote cards.
@@ -70,10 +68,10 @@ Signed APKs check for stable updates on unmetered networks. Use **Settings → A
 the other. Uninstalling removes local books, notes, settings and the recovery snapshot.
 
 1. Choose **Library → Backup → Create backup**. Save the unencrypted `.interleaf` file somewhere private outside the app.
-2. Verify the backup on another installation before removing the original. Keep your source EPUBs.
+2. Verify the backup on another installation before removing the original. Keep your source EPUBs and PDFs.
 3. Install the new build, then choose **Library → Backup → Restore** and select the archive.
 
-Restore adds missing books and preserves existing records. The archive includes EPUBs, covers,
+Restore adds missing books and preserves existing records. The archive includes EPUBs, PDFs, covers,
 reading positions and journal entries. It excludes activity history, preferences and custom fonts.
 Desktop backups use a different format. There is no automatic cloud or desktop sync.
 

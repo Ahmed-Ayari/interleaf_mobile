@@ -2147,3 +2147,38 @@ main .catalog-browser .edition-info .summary-toggle {
   color: var(--accent);
   background: none;
 }
+
+main dialog.sheet .sync-choices {
+  display: grid;
+  gap: 12px;
+}
+main .sync-choices h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+main dialog.sheet .sync-choices p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+main dialog.sheet .sync-choices button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+  min-height: 56px;
+  padding: 14px 16px;
+  background: var(--wash);
+  color: var(--ink);
+  border-radius: 14px;
+  font-size: 1rem;
+}
+main .sync-choices small {
+  grid-column: 1/-1;
+  font-size: 0.9rem;
+}
+main dialog.sheet .sync-choices button.sync-cancel {
+  display: block;
+  text-align: center;
+  background: transparent;
+}

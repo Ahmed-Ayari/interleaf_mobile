@@ -31,24 +31,24 @@ function metadata(b: Book) {
   const { cfi, fraction, positionAt, places, ...rest } = b
   return rest
 }
-function reconcile(
+async function reconcile(
   local: Book,
   remote: Book,
   prior: Book | undefined,
-  choose: (a: Book, b: Book) => Book
+  choose: (a: Book, b: Book) => Promise<Book>
 ) {
   const a = content(local),
     b = content(remote),
     base = prior && content(prior)
   if (a === b || base === b) return local
   if (base === a) return remote
-  let decision: Book | undefined
+  let decision: Promise<Book> | undefined
   const resolve = () => (decision ??= choose(local, remote))
   const left = content(metadata(local)),
     right = content(metadata(remote)),
     previous = prior && content(metadata(prior))
   const record =
-    left === right || right === previous ? local : left === previous ? remote : resolve()
+    left === right || right === previous ? local : left === previous ? remote : await resolve()
   const x = JSON.stringify(position(local)),
     y = JSON.stringify(position(remote)),
     z = prior && JSON.stringify(position(prior))
@@ -58,7 +58,7 @@ function reconcile(
   else if (x === z) latest = remote
   else if (!prior && (!local.cfi || !remote.cfi)) latest = local.cfi ? local : remote
   else if (stamp(local) !== stamp(remote)) latest = stamp(local) > stamp(remote) ? local : remote
-  else latest = resolve()
+  else latest = await resolve()
   const index = (book?: Book) =>
     new Map((book?.places || []).map((p) => [p.id || JSON.stringify([p.cfi, p.date]), p]))
   const l = index(local),
@@ -76,7 +76,7 @@ function reconcile(
         ? one
         : first === before
           ? two
-          : resolve() === local
+          : (await resolve()) === local
             ? one
             : two
     if (item) places.push(item)
@@ -181,6 +181,7 @@ export async function syncLibrary(
   get: (id: string) => Promise<File>,
   apply: (rows: Book[], names: string[]) => Promise<void>,
   base: Book[],
+  choose: (local: Book, remote: Book) => Promise<Book>,
   silent = false,
   current = () => true
 ) {
@@ -199,25 +200,9 @@ export async function syncLibrary(
       rows.set(
         book.id,
         local
-          ? reconcile(local, book, prior, (a, b) => {
+          ? await reconcile(local, book, prior, (a, b) => {
               if (silent) throw Error('conflict')
-              const percent = (r: Book) => Math.round((r.fraction || 0) * 100) + '%'
-              const choice = prompt(
-                a.title +
-                  '\n' +
-                  t(
-                    'Conflicting edits. Choose which conflicting values to keep. Other notes are merged.',
-                    'اختر النسخة المفضلة للتعديلات المتعارضة. ستُدمج الملاحظات الأخرى.'
-                  ) +
-                  '\n1 · ' +
-                  t('Current', 'الحالي') +
-                  ' ' +
-                  percent(a) +
-                  '\n2 · Drive ' +
-                  percent(b)
-              )
-              if (choice !== '1' && choice !== '2') throw Error('cancel')
-              return choice === '1' ? a : b
+              return choose(a, b)
             })
           : book
       )

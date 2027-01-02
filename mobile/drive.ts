@@ -23,17 +23,70 @@ function content(b: Book) {
     Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
   )
 }
-export function reconcile(
+// Track progress separately from edits to notes, covers and other metadata.
+function position(b: Book) {
+  return { cfi: b.cfi, fraction: b.fraction, positionAt: b.positionAt }
+}
+function metadata(b: Book) {
+  const { cfi, fraction, positionAt, places, ...rest } = b
+  return rest
+}
+function reconcile(
   local: Book,
   remote: Book,
-  base: string | undefined,
+  prior: Book | undefined,
   choose: (a: Book, b: Book) => Book
 ) {
   const a = content(local),
-    b = content(remote)
+    b = content(remote),
+    base = prior && content(prior)
   if (a === b || base === b) return local
   if (base === a) return remote
-  return choose(local, remote)
+  let decision: Book | undefined
+  const resolve = () => (decision ??= choose(local, remote))
+  const left = content(metadata(local)),
+    right = content(metadata(remote)),
+    previous = prior && content(metadata(prior))
+  const record =
+    left === right || right === previous ? local : left === previous ? remote : resolve()
+  const x = JSON.stringify(position(local)),
+    y = JSON.stringify(position(remote)),
+    z = prior && JSON.stringify(position(prior))
+  const stamp = (book: Book) => (Number.isSafeInteger(book.positionAt) ? book.positionAt! : 0)
+  let latest: Book
+  if (x === y || y === z) latest = local
+  else if (x === z) latest = remote
+  else if (!prior && (!local.cfi || !remote.cfi)) latest = local.cfi ? local : remote
+  else if (stamp(local) !== stamp(remote)) latest = stamp(local) > stamp(remote) ? local : remote
+  else latest = resolve()
+  const index = (book?: Book) =>
+    new Map((book?.places || []).map((p) => [p.id || JSON.stringify([p.cfi, p.date]), p]))
+  const l = index(local),
+    r = index(remote),
+    old = index(prior)
+  const places = []
+  for (const key of new Set([...l.keys(), ...r.keys()])) {
+    const one = l.get(key),
+      two = r.get(key),
+      before = JSON.stringify(old.get(key))
+    const first = JSON.stringify(one),
+      second = JSON.stringify(two)
+    const item =
+      first === second || second === before
+        ? one
+        : first === before
+          ? two
+          : resolve() === local
+            ? one
+            : two
+    if (item) places.push(item)
+  }
+  return {
+    ...metadata(record),
+    ...position(latest),
+    time: Math.max(local.time, remote.time),
+    places: places.sort((a, b) => b.date - a.date)
+  }
 }
 async function connect(silent = false) {
   const { token } = await access
@@ -146,15 +199,15 @@ export async function syncLibrary(
       rows.set(
         book.id,
         local
-          ? reconcile(local, book, prior && content(prior), (a, b) => {
+          ? reconcile(local, book, prior, (a, b) => {
               if (silent) throw Error('conflict')
               const percent = (r: Book) => Math.round((r.fraction || 0) * 100) + '%'
               const choice = prompt(
                 a.title +
                   '\n' +
                   t(
-                    'Both copies changed. Choose the whole record, including notes. Cancel to stop.',
-                    'تغيرت النسختان. اختر السجل الكامل مع الملاحظات أو ألغ المزامنة.'
+                    'Conflicting edits. Choose which conflicting values to keep. Other notes are merged.',
+                    'اختر النسخة المفضلة للتعديلات المتعارضة. ستُدمج الملاحظات الأخرى.'
                   ) +
                   '\n1 · ' +
                   t('Current', 'الحالي') +

@@ -80,6 +80,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Upload,
   X,
   LibraryBig
 } from 'lucide-react'
@@ -125,6 +126,7 @@ export type Book = {
   author: string
   cover?: string
   cfi?: string
+  positionAt?: number
   fraction?: number
   time: number
   marked?: boolean
@@ -539,6 +541,7 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
       setReflowable(v.renderer.localName === 'foliate-paginator')
       v.renderer.setAttribute('margin', '8px')
       style(v, size)
+      let initialLocation = true
       v.addEventListener('relocate', (e) => {
         const { cfi, fraction } = (e as CustomEvent).detail
         if (stopped || !cfi) return
@@ -550,10 +553,14 @@ function Reader({ book, exit, save }: { book: Book; exit: () => void; save: (b: 
           index: info.section?.current || 0
         })
         setProgress(fraction)
+        const restoring = initialLocation && !!book.cfi
+        initialLocation = false
+        if (restoring || current.current.cfi === cfi) return
         current.current = {
           ...current.current,
           status: current.current.status === 'Want to read' ? 'Reading' : current.current.status,
           cfi,
+          positionAt: Date.now(),
           fraction,
           time: Date.now()
         }
@@ -1200,6 +1207,12 @@ function App() {
   const syncingRef = useRef(false)
 
   const lastSynced = useRef<Book[] | undefined>(undefined)
+  const failedSync = useRef<Book[] | undefined>(undefined)
+  function requestSync() {
+    failedSync.current = undefined
+    lastSynced.current = undefined
+    refreshDrive((v) => v + 1)
+  }
   const driveBooks = useRef(books)
   driveBooks.current = books
   const [remote, setRemote] = useState<Book[]>([])
@@ -1284,6 +1297,7 @@ function App() {
           result.merged.filter((b) => b.manual || books.some((local) => local.id === b.id)),
           'drive-base'
         )
+        failedSync.current = undefined
         const missing = result.merged.filter(
           (b) => !b.manual && !allBooks.some((local) => local.id === b.id)
         )
@@ -1310,6 +1324,7 @@ function App() {
         setCloudMessage(t('Downloaded.', 'تم التنزيل.'))
       }
     } catch (error) {
+      if (action === 'sync') failedSync.current = allBooks
       const code = error instanceof Error ? error.message : ''
       setCloudMessage(
         code === 'wifi'
@@ -1414,17 +1429,23 @@ function App() {
     destination
   ])
   const readerOpen = useRef(false)
+  const wasReading = useRef(false)
+  useEffect(() => {
+    if (wasReading.current && !active && auto) requestSync()
+    wasReading.current = !!active
+  }, [!!active, auto])
   readerOpen.current = !!active
   const [syncPending, retrySync] = useState(false)
   useEffect(() => {
     if (!auto) return
     const resume = () => {
       if (!document.hidden) {
-        lastSynced.current = undefined
-        refreshDrive((v) => v + 1)
+        requestSync()
       }
     }
-    const network = (navigator as Navigator & { connection?: EventTarget }).connection
+    const network = wifi
+      ? (navigator as Navigator & { connection?: EventTarget }).connection
+      : undefined
     network?.addEventListener('change', resume)
     window.addEventListener('online', resume)
     document.addEventListener('visibilitychange', resume)
@@ -1433,7 +1454,7 @@ function App() {
       window.removeEventListener('online', resume)
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [auto])
+  }, [auto, wifi])
   useEffect(() => {
     if (
       !auto ||
@@ -1443,21 +1464,23 @@ function App() {
       syncing ||
       syncPending ||
       data ||
-      preferences ||
       panel ||
-      detail ||
       quick ||
       editingBook ||
       selection ||
       !deviceData.getItem('drive-account') ||
+      failedSync.current === allBooks ||
       lastSynced.current === allBooks
     )
       return
-    const timer = setTimeout(() => {
-      if (document.hidden || !navigator.onLine || transferring.current || syncingRef.current) return
-      lastSynced.current = allBooks
-      void driveAction('sync', true)
-    }, 3500)
+    const timer = setTimeout(
+      () => {
+        if (document.hidden || !navigator.onLine || transferring.current || syncingRef.current)
+          return
+        void driveAction('sync', true)
+      },
+      lastSynced.current ? 3500 : 350
+    )
     return () => clearTimeout(timer)
   }, [
     books,
@@ -1469,9 +1492,7 @@ function App() {
     syncing,
     syncPending,
     data,
-    preferences,
     panel,
-    detail,
     quick,
     editingBook,
     selection
@@ -2072,6 +2093,13 @@ function App() {
     )
   if (active)
     return <Reader key={active.id} book={active} save={save} exit={() => open(undefined)} />
+  const pendingMessage =
+    auto && lastSynced.current !== allBooks && !syncing ? t('Sync pending', 'المزامنة معلّقة') : ''
+  const driveStatus = syncing
+    ? t('Syncing…', 'جارٍ المزامنة…')
+    : pendingMessage && failedSync.current !== allBooks
+      ? pendingMessage
+      : [pendingMessage, cloudMessage].filter(Boolean).join(' · ')
   if (preferences)
     return (
       <Settings
@@ -2099,7 +2127,14 @@ function App() {
             recovery: (await d.get('files', 'recovery'))?.size || 0
           }
         }}
-        syncMessage={cloudMessage}
+        syncMessage={
+          driveStatus ||
+          (deviceData.getItem('drive-last')
+            ? t('Last sync', 'آخر مزامنة') +
+              ' · ' +
+              new Date(Number(deviceData.getItem('drive-last'))).toLocaleString(p.language)
+            : '')
+        }
         trash={() => {
           configure(false)
           showTrash(true)
@@ -2682,7 +2717,7 @@ function App() {
                 update={(v) => {
                   includeFiles(v)
                   deviceData.setItem('drive-files', v ? '1' : '0')
-                  lastSynced.current = undefined
+                  requestSync()
                 }}
               />
               {deviceData.getItem('drive-last') && (
@@ -2694,7 +2729,7 @@ function App() {
                     update={(v) => {
                       setAuto(v)
                       deviceData.setItem('drive-auto', v ? '1' : '0')
-                      lastSynced.current = undefined
+                      requestSync()
                     }}
                   />
                   <p>
@@ -2726,11 +2761,11 @@ function App() {
                   update={(v) => {
                     setWifi(v)
                     deviceData.setItem('drive-wifi', v ? '1' : '0')
-                    lastSynced.current = undefined
+                    requestSync()
                   }}
                 />
               )}
-              {cloudMessage && <p role="status">{cloudMessage}</p>}
+              {driveStatus && <p role="status">{driveStatus}</p>}
               {remote.map((b) => (
                 <button key={b.id} disabled={busy} onClick={() => driveAction(b)}>
                   {t('Download', 'تنزيل')} · {b.title}
@@ -2851,8 +2886,12 @@ function App() {
               disabled={busy}
               onClick={() => (tab === 'Library' ? setPanel('add') : picker.current?.click())}
             >
-              <Plus size={18} />
-              {busy ? t('Adding…') : tab === 'Library' ? t('Add', 'إضافة') : t('Import')}
+              {tab === 'Library' ? <Plus size={18} /> : <Upload size={18} />}
+              {busy
+                ? t('Adding…')
+                : tab === 'Library'
+                  ? t('Add', 'إضافة')
+                  : t('Import file', 'استيراد ملف')}
             </button>
           )}
           <input

@@ -2084,3 +2084,66 @@ main.preferences h2.settings-section {
   font-weight: 650;
   color: var(--accent);
 }
+
+main .discover-page .classics-list .catalog-back {
+  width: fit-content;
+  justify-self: start;
+  align-self: flex-start;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 24px;
+  padding: 0 18px;
+  margin: 8px 0 16px;
+  font-weight: 600;
+}
+[dir='rtl'] .catalog-back svg {
+  transform: rotate(180deg);
+}
+main .catalog-browser .edition-info {
+  display: flow-root;
+  margin: 16px 0;
+}
+main .edition-info img {
+  float: inline-start;
+  width: min(31%, 140px);
+  margin: 0 16px 12px 0;
+  margin-inline: 0 16px;
+  border-radius: 6px;
+}
+main .edition-info p {
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+main .catalog-browser .feed-grid.editions {
+  display: block;
+}
+main .catalog-browser .editions .classic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+}
+main .editions .classic-row > span {
+  flex: 1 1 130px;
+  overflow-wrap: anywhere;
+}
+
+main .catalog-browser .edition-info .summary-toggle {
+  display: inline;
+  width: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  text-decoration: underline;
+  color: var(--accent);
+  background: none;
+}

@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ChevronRight, Trash2 } from 'lucide-react'
+import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react'
+import { ArrowLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { deviceData } from './deviceData'
 import type { Result } from './catalog'
 import { prefs, t } from './preferences'
@@ -62,6 +62,7 @@ function parse({ xml, url }: { xml: string; url: string }) {
     }
   }
   const items: Item[] = []
+  let summary = ''
   const seen = new Set<string>()
   for (const entry of root.localName === 'entry' ? [root] : children(root, 'entry')) {
     const title = text(entry, 'title')
@@ -74,11 +75,26 @@ function parse({ xml, url }: { xml: string; url: string }) {
       .map((a) => text(a, 'name'))
       .join(', ')
     const by =
-      author || (new URL(url).hostname === 'www.gutenberg.org' ? text(entry, 'content') : '')
+      epub && new URL(url).hostname === 'www.gutenberg.org'
+        ? ''
+        : author || (new URL(url).hostname === 'www.gutenberg.org' ? text(entry, 'content') : '')
+    if (epub && !summary) {
+      const paragraphs = Array.from(
+        entry.getElementsByTagNameNS('*', 'p'),
+        (p) => p.textContent?.trim() || ''
+      )
+      summary = (
+        paragraphs.find((p) => /^Summary:/i.test(p))?.replace(/^Summary:\s*/i, '') ||
+        children(entry, 'summary')[0]?.textContent?.trim() ||
+        ''
+      ).slice(0, 4000)
+    }
     const format = epub?.format
     items.push({
       title,
-      by: format ? [by, format.slice(0, 100)].filter(Boolean).join(' · ') : by,
+      by: format
+        ? [by, format.slice(0, 100)].filter(Boolean).join(' · ')
+        : by || (epub ? 'EPUB' : ''),
       url: href,
       epub: !!epub
     })
@@ -87,6 +103,7 @@ function parse({ xml, url }: { xml: string; url: string }) {
     url,
     title: text(root, 'title') || new URL(url).hostname,
     items,
+    summary,
     next: link(root, 'next')?.href
   }
 }
@@ -122,6 +139,8 @@ export function Opds({
   const [empty, noMatch] = useState(false)
   const browse = !settings && !match
   const page = stack.at(-1)
+  const [expanded, expand] = useState(false)
+  const edition = page?.url.match(/^https:\/\/www\.gutenberg\.org\/ebooks\/(\d+)\.opds$/)?.[1]
   useEffect(
     () => () => {
       if (pending.current) {
@@ -135,8 +154,9 @@ export function Opds({
     if (!browse) return
     void load(source)
   }, [source])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!page || !browse) return
+    expand(false)
     window.scrollTo(0, positions.current.get(page) || 0)
     type(new URL(page.url).searchParams.get('query') || '')
   }, [page])
@@ -286,6 +306,7 @@ export function Opds({
           )}
           {stack.length > 1 && (
             <button className="catalog-back" disabled={disabled} onClick={back}>
+              <ArrowLeft size={20} aria-hidden />
               {t('Back')}
             </button>
           )}
@@ -378,7 +399,42 @@ export function Opds({
             </p>
           )}
           {browse && stack.length > 1 && <h3 dir="auto">{page.title}</h3>}
-          {browse && source === gutenberg && (
+          {edition && (
+            <div className="edition-info">
+              <img
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={(e) => (e.currentTarget.hidden = true)}
+                src={
+                  'https://www.gutenberg.org/cache/epub/' +
+                  edition +
+                  '/pg' +
+                  edition +
+                  '.cover.medium.jpg'
+                }
+              />
+              {page.summary && (
+                <p dir="auto">
+                  {expanded || page.summary.length <= 200
+                    ? page.summary
+                    : page.summary.slice(0, 200).replace(/\s+\S*$/, '') + '…'}
+                  {page.summary.length > 200 && (
+                    <>
+                      {' '}
+                      <button
+                        className="summary-toggle"
+                        aria-expanded={expanded}
+                        onClick={() => expand(!expanded)}
+                      >
+                        {expanded ? t('Show less', 'عرض أقل') : t('Read more', 'اقرأ المزيد')}
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+          {browse && !edition && source === gutenberg && (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -405,12 +461,12 @@ export function Opds({
               )}
             </p>
           )}
-          <div className="feed-grid">
+          <div className={edition ? 'feed-grid editions' : 'feed-grid'}>
             {page.items.slice(0, showing).map((item) => (
               <section key={item.url} className="classic-row">
                 {item.epub ? (
                   <>
-                    <strong dir="auto">{item.title}</strong>
+                    {!edition && <strong dir="auto">{item.title}</strong>}
                     <span dir="auto">{item.by}</span>
                     {controls(item.url, item.title)}
                   </>

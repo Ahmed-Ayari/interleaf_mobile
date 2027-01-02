@@ -290,9 +290,12 @@ export function Pdf({
   function position(n: number, offset: number) {
     y.current = Math.max(0, Math.min(1, offset))
     setPage(n)
+    const cfi = 'pdf:' + n + ':' + y.current.toFixed(4)
+    if (cfi === current.current.cfi) return
     current.current = {
       ...current.current,
-      cfi: 'pdf:' + n + ':' + y.current.toFixed(4),
+      cfi,
+      positionAt: Date.now(),
       fraction: n === total ? 1 : (n - 1 + y.current) / total,
       status: current.current.status === 'Finished' ? 'Finished' : 'Reading'
     }

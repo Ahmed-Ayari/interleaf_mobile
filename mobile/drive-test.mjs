@@ -60,11 +60,12 @@ async function device(seed) {
   const status = () => p.locator('.drive-sync [role=status]').innerText()
   async function sync() {
     await tap('Sync now')
+    await p.getByRole('button', { name: 'Sync now', exact: true }).waitFor()
     return status()
   }
-  async function position(fraction) {
+  async function position(fraction, stamp, note) {
     const current = await p.evaluate(
-      (next) =>
+      ([next, stamp, note]) =>
         new Promise((resolve, reject) => {
           const request = indexedDB.open('interleaf')
           request.onerror = () => reject(request.error)
@@ -76,7 +77,14 @@ async function device(seed) {
             let book
             all.onsuccess = () => {
               book = all.result.find((row) => row.id.length === 64)
+              if (stamp === -1) return
               if (next !== undefined) {
+                if (stamp) book.positionAt = stamp
+                if (note)
+                  book.places = [
+                    ...(book.places || []),
+                    { id: note, text: note, cfi: book.cfi, date: Date.now(), fraction: next }
+                  ]
                 book.fraction = next
                 book.cfi = 'epubcfi(/6/2!/4/2/1:' + Math.round(next * 100) + ')'
                 store.put(book, book.id)
@@ -85,11 +93,11 @@ async function device(seed) {
             tx.onabort = () => reject(tx.error)
             tx.oncomplete = () => {
               db.close()
-              resolve(book.fraction)
+              resolve(stamp === -1 ? book.places.map((p) => p.text).sort() : book.fraction)
             }
           }
         }),
-      fraction
+      [fraction, stamp, note]
     )
     if (fraction !== undefined) {
       await p.reload()
@@ -148,11 +156,22 @@ try {
   assert.equal(await b.position(), 0.6)
   console.log('PASS restart, deliberate rereading, conflicting progress, cancel and retry')
   await b.p.getByRole('switch', { name: 'Automatic sync', exact: true }).check()
+  await a.position(0.85, 100, 'note A')
+  await b.position(0.12, 200, 'highlight B')
+  assert.match(await a.sync(), /Synced/)
+  assert.match(await b.sync(), /Synced/)
+  assert.equal(await b.position(), 0.12)
+  assert.match(await a.sync(), /Synced/)
+  assert.equal(await a.position(), 0.12)
+  await a.position(0.67, 300)
+  assert.match(await a.sync(), /Synced/)
   const beforeAuto = serial
   await b.p.reload()
   await b.tap('Library')
   await b.p.waitForTimeout(8300)
   assert.equal(serial, beforeAuto + 1, 'one automatic sync after startup')
+  assert.deepEqual(await b.position(undefined, -1), ['highlight B', 'note A'])
+  assert.equal(await b.position(), 0.67, 'remote progress arrives on startup')
   await b.p.context().setOffline(true)
   await b.p.evaluate(() => window.dispatchEvent(new Event('online')))
   await b.p.waitForTimeout(3800)
@@ -160,6 +179,30 @@ try {
   await b.p.context().setOffline(false)
   await b.p.waitForTimeout(4300)
   assert.equal(serial, beforeAuto + 2, 'retry on reconnect')
+  await a.position(0.35, 400)
+  assert.match(await a.sync(), /Synced/)
+  offline = true
+  await b.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await b.p.waitForTimeout(4000)
+  assert.equal(await b.position(), 0.67)
+  offline = false
+  await b.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await b.p.waitForTimeout(4200)
+  assert.equal(await b.position(), 0.35, 'failed foreground sync retries on next foreground')
+  const beforeReading = serial
+  await b.p.locator('.item').filter({ hasText: 'North of June' }).first().click()
+  await b.tap('Resume')
+  await b.p.locator('article footer').waitFor()
+  await b.p.getByLabel('Next page').click()
+  await b.p.waitForTimeout(3900)
+  assert.equal(serial, beforeReading, 'no sync while reading')
+  await b.tap('Back to library')
+  await b.p.waitForTimeout(2000)
+  assert.equal(serial, beforeReading + 1, 'sync after closing reader on book details')
+  assert.notEqual(await b.position(), 0.35, 'reader recorded a new position')
+  assert.match(await a.sync(), /Synced/)
+  assert.equal(await a.position(), await b.position())
+  await b.tap('Back')
   await b.tap('Settings')
   await b.tap('Google Drive sync')
   await b.p.getByRole('switch', { name: 'Automatic sync', exact: true }).uncheck()

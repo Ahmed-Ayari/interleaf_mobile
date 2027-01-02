@@ -154,6 +154,23 @@ try {
     .getByRole('button', { name: /^Pride and Prejudice/ })
     .first()
     .tap()
+  await p.locator('.edition-info').waitFor()
+  await p.screenshot({ path: '.cache/b4edition.png' })
+  assert.equal(await p.getByLabel('Search Gutenberg').count(), 0)
+  if (captured) {
+    await tap('Read more')
+    await p
+      .locator('.edition-info')
+      .getByText(/Elizabeth Bennet/)
+      .waitFor()
+    await tap('Show less')
+  }
+  await tap('Back')
+  assert.equal(await p.getByLabel('Search Gutenberg').inputValue(), 'austen')
+  await p
+    .getByRole('button', { name: /^Pride and Prejudice/ })
+    .first()
+    .tap()
   await p.getByRole('button', { name: 'Download book', exact: true }).first().tap()
   await tap('Retry')
   await p.waitForFunction(() => document.querySelector('article footer')?.innerText.includes('%'))
